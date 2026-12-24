@@ -29,17 +29,19 @@ export default function IslandExperience() {
   const cycleDayPhase = useIslandStore((state) => state.cycleDayPhase);
   const setZoom = useIslandStore((state) => state.setZoom);
   const hasHydrated = useIslandStore((state) => state.hasHydrated);
-  const [buildOpen, setBuildOpen] = useState(false);
-
-  useEffect(() => {
-    void useIslandStore.persist.rehydrate();
-  }, []);
   const activeDecorationType = useIslandStore((state) => state.activeDecorationType);
   const selectedDecorationId = useIslandStore((state) => state.selectedDecorationId);
   const placedDecorations = useIslandStore((state) => state.placedDecorations);
   const placementNotice = useIslandStore((state) => state.placementNotice);
   const setActiveDecorationType = useIslandStore((state) => state.setActiveDecorationType);
   const removeDecoration = useIslandStore((state) => state.removeDecoration);
+  const [buildOpen, setBuildOpen] = useState(false);
+
+  useEffect(() => {
+    void useIslandStore.persist.rehydrate().catch(() => {
+      useIslandStore.getState().setHasHydrated(true);
+    });
+  }, []);
   const selectedDecoration = placedDecorations.find((item) => item.id === selectedDecorationId);
   const selectedDefinition = selectedDecoration
     ? DECORATION_CATALOG.find((item) => item.id === selectedDecoration.type)
