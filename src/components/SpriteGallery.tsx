@@ -71,7 +71,7 @@ export default function SpriteGallery() {
           sample.scale.set(4);
 
           const art = new Graphics();
-          drawDecorationPreview(art, item.id, 27, 39);
+          drawDecorationPreview(art, item.id, 27, 30);
           sample.addChild(art);
           candidate.stage.addChild(sample);
         });
