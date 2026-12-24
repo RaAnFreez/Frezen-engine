@@ -189,7 +189,7 @@ function drawTerrain(graphics: Graphics): void {
   for (let diagonal = 0; diagonal < GRID_COLUMNS + GRID_ROWS - 1; diagonal += 1) {
     for (let col = 0; col < GRID_COLUMNS; col += 1) {
       const row = diagonal - col;
-      if (row < 0 || row >= GRID_SIZE) continue;
+      if (row < 0 || row >= GRID_ROWS) continue;
 
       const waterCenter = tilePoint(col, row);
       const waterTone = seededNoise(col + 12, row + 9) > 0.52
@@ -337,6 +337,47 @@ function drawTorii(graphics: Graphics, x: number, y: number): void {
   graphics.rect(x - 15, y, 32, 2).fill(palette.grassShadow);
 }
 
+function drawBridge(graphics: Graphics, x: number, y: number): void {
+  graphics.rect(x - 19, y - 3, 38, 8).fill(palette.woodDark);
+  graphics.rect(x - 17, y - 4, 34, 4).fill(palette.woodLight);
+  graphics.rect(x - 16, y - 1, 32, 2).fill(palette.wood);
+  graphics.rect(x - 18, y - 9, 3, 7).fill(palette.woodDark);
+  graphics.rect(x + 15, y - 9, 3, 7).fill(palette.woodDark);
+  graphics.rect(x - 19, y - 10, 38, 2).fill(palette.wood);
+  for (let plank = -12; plank <= 12; plank += 8) {
+    graphics.rect(x + plank, y - 3, 1, 5).fill(palette.woodDark);
+  }
+}
+
+function drawFarmhouse(graphics: Graphics, x: number, y: number): void {
+  graphics.rect(x - 18, y - 3, 36, 5).fill(palette.stoneDark);
+  graphics.rect(x - 15, y - 21, 30, 19).fill(palette.paper);
+  graphics.rect(x - 15, y - 21, 4, 19).fill(palette.paperShadow);
+  graphics.rect(x + 11, y - 21, 4, 19).fill(palette.paperShadow);
+  graphics.rect(x - 4, y - 14, 8, 12).fill(palette.woodDark);
+  graphics.rect(x - 3, y - 12, 6, 10).fill(palette.wood);
+  graphics.rect(x - 12, y - 16, 4, 4).fill(palette.oceanMid);
+  graphics.rect(x + 8, y - 16, 4, 4).fill(palette.oceanMid);
+  graphics.rect(x - 22, y - 25, 44, 6).fill(palette.roofDark);
+  graphics.rect(x - 18, y - 29, 36, 4).fill(palette.roof);
+  graphics.rect(x - 14, y - 32, 28, 3).fill(palette.roofDark);
+  graphics.rect(x - 25, y - 22, 5, 3).fill(palette.woodDark);
+  graphics.rect(x + 20, y - 22, 5, 3).fill(palette.woodDark);
+}
+
+function drawWindmill(graphics: Graphics, x: number, y: number): void {
+  graphics.rect(x - 3, y - 21, 6, 23).fill(palette.wood);
+  graphics.rect(x - 1, y - 19, 2, 18).fill(palette.paper);
+  graphics.rect(x - 17, y - 24, 34, 3).fill(palette.woodDark);
+  graphics.rect(x - 15, y - 26, 30, 2).fill(palette.wood);
+  graphics.rect(x - 2, y - 43, 4, 42).fill(palette.paperLight);
+  graphics.rect(x - 1, y - 45, 2, 4).fill(palette.woodDark);
+  graphics.rect(x - 3, y - 65, 6, 18).fill(palette.paperLight);
+  graphics.rect(x - 22, y - 44, 19, 6).fill(palette.paperLight);
+  graphics.rect(x + 3, y - 44, 19, 6).fill(palette.paperLight);
+  graphics.rect(x - 1, y - 42, 2, 3).fill(palette.woodDark);
+}
+
 function drawWorld(season: IslandSeason): Container {
   const world = new Container();
   const ground = new Graphics();
@@ -403,6 +444,7 @@ export function createIslandScene(app: Application): IslandScene {
     resolution: 1
   });
   texture.source.scaleMode = "nearest";
+  let currentSeason: IslandSeason = "spring";
 
   const renderWorld = (season: IslandSeason): void => {
     const world = drawWorld(season);
@@ -425,7 +467,6 @@ export function createIslandScene(app: Application): IslandScene {
   let cameraY = 0;
   let wind = 2;
   let frame = 0;
-  let currentSeason: IslandSeason = "spring";
   let hasMoved = false;
   let dragPoint: Point | null = null;
 
