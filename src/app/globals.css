@@ -565,6 +565,215 @@ button {
   line-height: 1.5;
 }
 
+
+.build-toggle {
+  position: absolute;
+  z-index: 7;
+  left: 30px;
+  bottom: 128px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 39px;
+  padding: 0 13px;
+  border: 1px solid rgba(222, 238, 219, 0.22);
+  border-radius: 12px;
+  background: rgba(14, 36, 35, 0.84);
+  color: #e9e5d5;
+  box-shadow: 0 10px 30px rgba(4, 18, 19, 0.2);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  cursor: pointer;
+  transition: border-color 160ms ease, background 160ms ease;
+}
+
+.build-toggle:hover,
+.build-toggle.is-open {
+  border-color: rgba(198, 220, 177, 0.48);
+  background: rgba(30, 58, 49, 0.94);
+}
+
+.build-toggle > span {
+  color: #d9c08c;
+  font-size: 17px;
+}
+
+.build-toggle strong {
+  font-size: 8px;
+  letter-spacing: 0.14em;
+}
+
+.build-toggle small {
+  padding-left: 8px;
+  border-left: 1px solid rgba(221, 231, 214, 0.18);
+  color: #a8bdab;
+  font-size: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.build-panel {
+  position: absolute;
+  z-index: 8;
+  left: 26px;
+  bottom: 177px;
+  display: grid;
+  gap: 15px;
+  width: min(316px, calc(100vw - 52px));
+  max-height: min(440px, calc(100svh - 220px));
+  overflow: auto;
+  padding: 17px;
+  border: 1px solid rgba(222, 238, 219, 0.2);
+  border-radius: 17px;
+  background: rgba(15, 37, 35, 0.94);
+  box-shadow: 0 22px 65px rgba(4, 17, 17, 0.38), inset 0 1px rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(21px);
+  -webkit-backdrop-filter: blur(21px);
+}
+
+.build-panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.build-panel-heading > div {
+  display: grid;
+  gap: 4px;
+}
+
+.build-panel-kicker {
+  color: #d3bb85;
+  font-size: 7px;
+  font-weight: 750;
+  letter-spacing: 0.18em;
+}
+
+.build-panel-heading strong {
+  color: #f0ead9;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 20px;
+  font-weight: 400;
+}
+
+.build-close {
+  display: grid;
+  width: 29px;
+  height: 29px;
+  place-items: center;
+  border: 1px solid rgba(221, 231, 214, 0.14);
+  border-radius: 9px;
+  background: rgba(190, 220, 190, 0.06);
+  color: #c9d7c5;
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.decoration-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.decoration-choice {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  min-height: 82px;
+  padding: 9px 5px 8px;
+  border: 1px solid rgba(221, 231, 214, 0.12);
+  border-radius: 12px;
+  background: rgba(190, 220, 190, 0.045);
+  color: #d8e0d1;
+  font-size: 9px;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, transform 140ms ease;
+}
+
+.decoration-choice:hover {
+  transform: translateY(-1px);
+  border-color: rgba(197, 222, 192, 0.3);
+  background: rgba(190, 220, 190, 0.09);
+}
+
+.decoration-choice.is-active {
+  border-color: rgba(214, 194, 139, 0.72);
+  background: rgba(214, 194, 139, 0.12);
+  color: #f1e7ca;
+}
+
+.decoration-glyph {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid rgba(220, 236, 212, 0.12);
+  border-radius: 10px;
+  background: rgba(142, 174, 105, 0.14);
+  color: #c8d8a9;
+  font-size: 18px;
+}
+
+.decoration-glyph.village {
+  background: rgba(181, 109, 80, 0.14);
+  color: #e0b28a;
+}
+
+.decoration-glyph.garden {
+  background: rgba(215, 141, 160, 0.13);
+  color: #edbdc4;
+}
+
+.build-panel-footer {
+  display: grid;
+  gap: 9px;
+  padding-top: 11px;
+  border-top: 1px solid rgba(221, 231, 214, 0.12);
+}
+
+.build-panel-footer p {
+  margin: 0;
+  color: #aebfae;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.build-panel-footer p strong {
+  color: #eee5d2;
+  font-weight: 600;
+}
+
+.build-secondary,
+.build-danger {
+  width: fit-content;
+  min-height: 30px;
+  padding: 0 11px;
+  border: 1px solid rgba(221, 231, 214, 0.17);
+  border-radius: 9px;
+  background: rgba(190, 220, 190, 0.07);
+  color: #d7e2d2;
+  font-size: 9px;
+  cursor: pointer;
+}
+
+.build-danger {
+  border-color: rgba(214, 132, 115, 0.3);
+  background: rgba(177, 82, 70, 0.12);
+  color: #efb9a8;
+}
+
+.placement-notice {
+  color: #d4c397;
+  font-size: 8px;
+  line-height: 1.45;
+}
+
+.build-toggle:focus-visible,
+.build-panel button:focus-visible {
+  outline: 2px solid #e4ce9b;
+  outline-offset: 3px;
+}
+
 @keyframes intro-arrive {
   from {
     opacity: 0;
