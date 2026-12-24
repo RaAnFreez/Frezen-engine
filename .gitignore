@@ -10,3 +10,8 @@ coverage/
 !.env.example
 .vercel/
 *.tsbuildinfo
+
+# Playwright output
+test-results/
+playwright-report/
+playwright/.cache/

@@ -584,6 +584,15 @@ function drawDecoration(
   }
 }
 
+export function drawDecorationPreview(
+  graphics: Graphics,
+  type: DecorationType,
+  x: number,
+  y: number
+): void {
+  drawDecoration(graphics, type, x, y);
+}
+
 function drawWorld(season: IslandSeason): Container {
   const world = new Container();
   const ground = new Graphics();

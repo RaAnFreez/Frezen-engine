@@ -28,3 +28,15 @@ jobs:
         run: npm run typecheck
       - name: Production build
         run: npm run build
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Browser, responsive and screenshot checks
+        run: npm run test:e2e
+      - name: Upload pixel review screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: island-pixel-review
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 14

@@ -21,6 +21,8 @@ Open http://localhost:3000.
 ```bash
 npm run typecheck
 npm run build
+npx playwright install chromium
+npm run test:e2e
 ```
 
 ## Current vertical slice
@@ -37,7 +39,9 @@ The PixiJS application is mounted client-side only. Its ticker and display objec
 - In development, a Tweakpane panel exposes wind tuning.
 - Open **Decorate Island** to place, move, or remove lanterns, flowers, bamboo, rocks, benches, and fence pieces.
 
-Decoration placements are saved automatically in browser local storage and restored when the same browser opens the island again. Data is limited to this device and browser profile; it is not cloud-synced. Undo and Redo support up to 50 decoration edits. Export creates a versioned JSON save; Import validates the file before replacing the current layout. Reset clears placed decorations and can be undone. Save files are portable, while automatic browser storage remains local to this device.
+Decoration placements are saved automatically in browser local storage and restored when the same browser opens the island again. Data is limited to this device and browser profile; it is not cloud-synced. Undo and Redo support up to 50 decoration edits. Export creates a versioned JSON save; Import validates the file before replacing the current layout. Reset clears placed decorations and can be undone. Save files are portable, while automatic browser storage remains local to this device. During development, open `/dev/sprites` to inspect the actual decoration drawing functions at 4× scale.
+
+Playwright runs Chromium checks for engine startup, 2×/4× screenshots, responsive layout, editor accessibility basics and JSON save actions. Screenshot artifacts are written under `test-results/`.
 
 ## Rendering constraints
 
