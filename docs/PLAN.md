@@ -46,10 +46,11 @@
 - Reset decorations with undo support.
 
 ### 6 — Polish and performance
-- Dev sprite gallery at 4× zoom.
-- Playwright screenshots at 2×/4×.
-- Pixel-art review against STYLE.md.
-- Performance, accessibility and responsive checks.
+- Development-only sprite gallery renders the live decoration drawing functions at 4× integer scale.
+- Playwright Chromium screenshots at 2×/4×, retained as CI artifacts.
+- Automated engine-startup, responsive-layout, editor-control and JSON save-flow checks.
+- Keep pixel-art output aligned with STYLE.md; visual sign-off still requires reviewing the generated screenshots.
+- Review renderer performance and keyboard/focus accessibility; test common desktop, tablet and mobile widths.
 
 ## Current acceptance boundary
 
