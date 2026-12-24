@@ -1,5 +1,4 @@
 import {
-  Application,
   Container,
   Graphics,
   RenderTexture,
