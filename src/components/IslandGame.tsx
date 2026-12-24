@@ -31,6 +31,7 @@ export default function IslandGame() {
       try {
         await candidate.init({
           resizeTo: host,
+          autoStart: false,
           backgroundColor: 0x759e93,
           antialias: false,
           autoDensity: false,

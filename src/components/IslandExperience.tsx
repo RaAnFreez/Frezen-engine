@@ -1,7 +1,9 @@
 "use client";
 
-import IslandGame from "@/components/IslandGame";
+import dynamic from "next/dynamic";
 import { useIslandStore } from "@/game/store";
+
+const IslandGame = dynamic(() => import("@/components/IslandGame"), { ssr: false });
 
 const seasonNames = {
   spring: "Spring",

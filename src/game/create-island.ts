@@ -1,11 +1,11 @@
 import {
   Application,
   Container,
-  FederatedPointerEvent,
   Graphics,
   RenderTexture,
   Sprite
 } from "pixi.js";
+import type { Application, FederatedPointerEvent } from "pixi.js";
 import type { DayPhase, IslandSeason } from "./store";
 
 const ART_WIDTH = 512;
@@ -333,7 +333,7 @@ function drawWorld(): Container {
   const cloudShadow = new Graphics();
   for (let y = 54; y < 190; y += 4) {
     for (let x = 136; x < 375; x += 4) {
-      const sample = bayer4[(y / 4) % 4][(x / 4) % 4];
+      const sample = bayer4[Math.floor(y / 4) % 4][Math.floor(x / 4) % 4];
       const inShadow = x > 150 + (y - 54) * 0.18 &&
         x < 310 + (y - 54) * 0.22 &&
         y < 160;
@@ -367,6 +367,7 @@ export function createIslandScene(app: Application): IslandScene {
 
   const world = drawWorld();
   app.renderer.render({ container: world, target: texture, clear: true });
+  world.destroy({ children: true });
 
   const sprite = new Sprite(texture);
   sprite.texture.source.scaleMode = "nearest";
