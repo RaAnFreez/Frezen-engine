@@ -25,7 +25,7 @@ npm run build
 
 ## Current vertical slice
 
-The first slice is intentionally limited to a deterministic 24×24 island patch. It includes grass, sand, shallow/deep water, shoreline foam, one terraced cliff, rice paddy water, a sakura tree, a shrine, a torii gate, drifting petals, wind-swaying grass, integer zoom, and pointer panning.
+The current scene is a deterministic 32×28 isometric countryside island. It includes expanded shore and terrace terrain, rice paddies, a winding stream, koi pond, footpaths, a wooden bridge, shrine, torii, farmhouse, windmill, season-specific terrain and sakura palettes, drifting petals, koi, birds, butterflies, wind-swaying grass, integer zoom, and pointer panning.
 
 The PixiJS application is mounted client-side only. Its ticker and display objects are owned by the game component and destroyed on unmount. React renders the interface; the render loop does not update React state.
 
