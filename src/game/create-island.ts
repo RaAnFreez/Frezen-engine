@@ -7,13 +7,14 @@ import {
 import type { Application, FederatedPointerEvent } from "pixi.js";
 import type { DayPhase, IslandSeason } from "./store";
 
-const ART_WIDTH = 512;
-const ART_HEIGHT = 320;
+const ART_WIDTH = 640;
+const ART_HEIGHT = 400;
 const TILE_HALF_WIDTH = 8;
 const TILE_HALF_HEIGHT = 4;
-const MAP_CENTER_X = 256;
-const MAP_TOP = 40;
-const GRID_SIZE = 24;
+const MAP_CENTER_X = 320;
+const MAP_TOP = 32;
+const GRID_COLUMNS = 32;
+const GRID_ROWS = 28;
 
 const palette = {
   oceanDeep: 0x174d58,
@@ -50,7 +51,12 @@ const palette = {
   sakuraLight: 0xf0b7b7,
   leaf: 0x668c62,
   leafLight: 0x9fb875,
-  koi: 0xf1d7b2
+  koi: 0xf1d7b2,
+  autumnLeaf: 0xc77c4f,
+  autumnShadow: 0x92584b,
+  snow: 0xd8e3dc,
+  ice: 0x91bdc0,
+  bird: 0x334d50
 };
 
 const bayer4 = [
@@ -111,27 +117,33 @@ function addPixel(graphics: Graphics, x: number, y: number, color: number): void
 }
 
 function isIsland(col: number, row: number): boolean {
-  const dx = (col - 11.5) / 10.2;
-  const dy = (row - 11.5) / 9.1;
-  const edge = 1.02 + (seededNoise(col, row) - 0.5) * 0.16;
+  const dx = (col - 15.5) / 14.4;
+  const dy = (row - 13.5) / 12.4;
+  const edge = 1 + (seededNoise(col, row) - 0.5) * 0.1;
   return dx * dx + dy * dy < edge;
 }
 
 function elevationAt(col: number, row: number): number {
   if (!isIsland(col, row)) return 0;
-  const terrace = col >= 8 && col <= 17 && row >= 8 && row <= 15;
-  const terraceCut = (col === 8 && row < 10) || (col === 17 && row > 13);
-  return terrace && !terraceCut ? 1 : 0;
+  const upperTerrace = col >= 11 && col <= 23 && row >= 7 && row <= 17;
+  const terraceCut = (col === 11 && row < 9) || (col === 23 && row > 14);
+  return upperTerrace && !terraceCut ? 1 : 0;
 }
 
 function isPaddy(col: number, row: number): boolean {
-  return col >= 4 && col <= 7 && row >= 14 && row <= 17;
+  return col >= 4 && col <= 9 && row >= 16 && row <= 21;
 }
 
 function isKoiPond(col: number, row: number): boolean {
-  const dx = col - 16.5;
-  const dy = row - 6.5;
-  return dx * dx / 4.8 + dy * dy / 3.2 < 1.1;
+  const dx = col - 23;
+  const dy = row - 7.5;
+  return dx * dx / 5.8 + dy * dy / 3.6 < 1.1;
+}
+
+function isStream(col: number, row: number): boolean {
+  if (row < 5 || row > 23) return false;
+  const streamColumn = 19.5 + Math.sin(row * 0.48) * 1.25;
+  return Math.abs(col - streamColumn) < 0.72;
 }
 
 function drawCliffFace(graphics: Graphics, center: Point, variant: number): void {
@@ -174,8 +186,8 @@ function addDitherPatch(graphics: Graphics, center: Point, seed: number): void {
 }
 
 function drawTerrain(graphics: Graphics): void {
-  for (let diagonal = 0; diagonal <= (GRID_SIZE - 1) * 2; diagonal += 1) {
-    for (let col = 0; col < GRID_SIZE; col += 1) {
+  for (let diagonal = 0; diagonal < GRID_COLUMNS + GRID_ROWS - 1; diagonal += 1) {
+    for (let col = 0; col < GRID_COLUMNS; col += 1) {
       const row = diagonal - col;
       if (row < 0 || row >= GRID_SIZE) continue;
 
@@ -212,8 +224,8 @@ function drawTerrain(graphics: Graphics): void {
       } else if (isPaddy(col, row)) {
         color = palette.oceanLight;
         outline = palette.grassShadow;
-      } else if (isKoiPond(col, row)) {
-        color = palette.oceanMid;
+      } else if (isKoiPond(col, row) || isStream(col, row)) {
+        color = isKoiPond(col, row) ? palette.oceanMid : palette.oceanLight;
         outline = palette.oceanDeep;
       } else {
         const variation = seededNoise(col * 2, row * 3);
@@ -251,8 +263,8 @@ function drawTerrain(graphics: Graphics): void {
 
 function drawPath(graphics: Graphics): void {
   const stones = [
-    [236, 190], [244, 194], [252, 198], [260, 202], [268, 206],
-    [276, 210], [284, 214], [292, 218]
+    [300, 190], [308, 194], [316, 198], [324, 202], [332, 206],
+    [340, 210], [348, 214], [356, 218], [364, 222], [372, 226]
   ];
   for (const [x, y] of stones) {
     graphics.rect(x, y, 5, 2).fill(palette.stoneDark);
@@ -260,18 +272,39 @@ function drawPath(graphics: Graphics): void {
   }
 }
 
-function drawSakura(graphics: Graphics, x: number, y: number): void {
+function drawSakura(
+  graphics: Graphics,
+  x: number,
+  y: number,
+  season: IslandSeason
+): void {
   graphics.rect(x - 2, y - 16, 5, 20).fill(palette.woodDark);
   graphics.rect(x - 1, y - 17, 3, 17).fill(palette.wood);
-  graphics.rect(x - 10, y - 13, 7, 5).fill(palette.sakuraDark);
-  graphics.rect(x - 14, y - 18, 10, 8).fill(palette.sakura);
-  graphics.rect(x - 7, y - 24, 11, 10).fill(palette.sakuraLight);
-  graphics.rect(x + 2, y - 19, 11, 9).fill(palette.sakura);
-  graphics.rect(x + 7, y - 13, 9, 6).fill(palette.sakuraDark);
-  graphics.rect(x - 5, y - 9, 10, 5).fill(palette.sakura);
-  graphics.rect(x - 9, y - 18, 4, 3).fill(palette.paperLight);
-  graphics.rect(x + 1, y - 24, 4, 3).fill(palette.paperLight);
-  graphics.rect(x + 8, y - 16, 3, 2).fill(palette.sakuraLight);
+
+  if (season === "winter") {
+    graphics.rect(x - 12, y - 20, 3, 2).fill(palette.woodDark);
+    graphics.rect(x + 7, y - 22, 3, 2).fill(palette.woodDark);
+    graphics.rect(x - 8, y - 25, 3, 2).fill(palette.wood);
+    graphics.rect(x + 1, y - 28, 3, 2).fill(palette.wood);
+    graphics.rect(x - 13, y - 21, 2, 1).fill(palette.snow);
+    graphics.rect(x + 6, y - 23, 2, 1).fill(palette.snow);
+  } else {
+    const shadow = season === "autumn" ? palette.autumnShadow :
+      season === "summer" ? palette.grassDark : palette.sakuraDark;
+    const mid = season === "autumn" ? palette.autumnLeaf :
+      season === "summer" ? palette.leaf : palette.sakura;
+    const highlight = season === "autumn" ? 0xe4ad66 :
+      season === "summer" ? palette.leafLight : palette.sakuraLight;
+    graphics.rect(x - 10, y - 13, 7, 5).fill(shadow);
+    graphics.rect(x - 14, y - 18, 10, 8).fill(mid);
+    graphics.rect(x - 7, y - 24, 11, 10).fill(highlight);
+    graphics.rect(x + 2, y - 19, 11, 9).fill(mid);
+    graphics.rect(x + 7, y - 13, 9, 6).fill(shadow);
+    graphics.rect(x - 5, y - 9, 10, 5).fill(mid);
+    graphics.rect(x - 9, y - 18, 4, 3).fill(palette.paperLight);
+    graphics.rect(x + 1, y - 24, 4, 3).fill(highlight);
+    graphics.rect(x + 8, y - 16, 3, 2).fill(mid);
+  }
   graphics.rect(x - 1, y + 2, 9, 2).fill(palette.grassShadow);
 }
 
@@ -304,11 +337,12 @@ function drawTorii(graphics: Graphics, x: number, y: number): void {
   graphics.rect(x - 15, y, 32, 2).fill(palette.grassShadow);
 }
 
-function drawWorld(): Container {
+function drawWorld(season: IslandSeason): Container {
   const world = new Container();
   const ground = new Graphics();
   ground.rect(0, 0, ART_WIDTH, ART_HEIGHT).fill(0x77aaa0);
   ground.rect(0, 0, ART_WIDTH, 32).fill(0x82b6a8);
+  ground.rect(0, 300, ART_WIDTH, 100).fill(0x62958d);
   world.addChild(ground);
 
   const terrain = new Graphics();
@@ -317,25 +351,31 @@ function drawWorld(): Container {
 
   const props = new Graphics();
   drawPath(props);
-  drawTorii(props, 230, 194);
-  drawSakura(props, 205, 132);
-  drawShrine(props, 277, 155);
+  drawBridge(props, 368, 174);
+  drawTorii(props, 294, 194);
+  drawSakura(props, 269, 132, season);
+  drawSakura(props, 486, 151, season);
+  drawShrine(props, 341, 155);
+  drawFarmhouse(props, 435, 222);
+  drawWindmill(props, 514, 133);
 
-  props.rect(185, 151, 4, 2).fill(palette.leaf);
-  props.rect(187, 149, 3, 2).fill(palette.leafLight);
-  props.rect(314, 174, 5, 2).fill(palette.leaf);
-  props.rect(316, 172, 3, 2).fill(palette.leafLight);
-  props.rect(160, 179, 3, 2).fill(palette.grassLight);
-  props.rect(335, 139, 3, 2).fill(palette.grassLight);
+  props.rect(249, 151, 5, 2).fill(palette.leaf);
+  props.rect(251, 149, 3, 2).fill(palette.leafLight);
+  props.rect(378, 174, 5, 2).fill(palette.leaf);
+  props.rect(380, 172, 3, 2).fill(palette.leafLight);
+  props.rect(224, 179, 3, 2).fill(palette.grassLight);
+  props.rect(399, 139, 3, 2).fill(palette.grassLight);
+  props.rect(326, 245, 3, 2).fill(palette.grassLight);
+  props.rect(339, 249, 3, 2).fill(palette.leaf);
   world.addChild(props);
 
   const cloudShadow = new Graphics();
-  for (let y = 54; y < 190; y += 4) {
-    for (let x = 136; x < 375; x += 4) {
+  for (let y = 48; y < 245; y += 4) {
+    for (let x = 175; x < 510; x += 4) {
       const sample = bayer4[Math.floor(y / 4) % 4][Math.floor(x / 4) % 4];
-      const inShadow = x > 150 + (y - 54) * 0.18 &&
-        x < 310 + (y - 54) * 0.22 &&
-        y < 160;
+      const inShadow = x > 185 + (y - 48) * 0.18 &&
+        x < 405 + (y - 48) * 0.22 &&
+        y < 220;
       if (inShadow && sample < 4) {
         cloudShadow.rect(x, y, 1, 1).fill({ color: palette.grassShadow, alpha: 0.24 });
       }
@@ -364,9 +404,12 @@ export function createIslandScene(app: Application): IslandScene {
   });
   texture.source.scaleMode = "nearest";
 
-  const world = drawWorld();
-  app.renderer.render({ container: world, target: texture, clear: true });
-  world.destroy({ children: true });
+  const renderWorld = (season: IslandSeason): void => {
+    const world = drawWorld(season);
+    app.renderer.render({ container: world, target: texture, clear: true });
+    world.destroy({ children: true });
+  };
+  renderWorld(currentSeason);
 
   const sprite = new Sprite(texture);
   sprite.texture.source.scaleMode = "nearest";
@@ -382,6 +425,7 @@ export function createIslandScene(app: Application): IslandScene {
   let cameraY = 0;
   let wind = 2;
   let frame = 0;
+  let currentSeason: IslandSeason = "spring";
   let hasMoved = false;
   let dragPoint: Point | null = null;
 
@@ -405,8 +449,8 @@ export function createIslandScene(app: Application): IslandScene {
 
     const sway = wind === 0 ? 0 : Math.floor(frame / 5) % (wind + 1);
     const grassTufts = [
-      [178, 167], [190, 183], [213, 172], [298, 181], [326, 164],
-      [345, 178], [247, 219], [270, 224], [161, 192]
+      [242, 167], [254, 183], [277, 172], [362, 181], [390, 164],
+      [409, 178], [311, 219], [334, 224], [225, 192], [459, 207], [472, 219]
     ];
 
     for (let index = 0; index < grassTufts.length; index += 1) {
@@ -420,18 +464,41 @@ export function createIslandScene(app: Application): IslandScene {
     if (wind > 0) {
       for (let index = 0; index < 7; index += 1) {
         const phase = frame + index * 13;
-        const x = 202 + ((phase * wind) % 134);
-        const y = 82 + ((index * 19 + Math.floor(frame / 3)) % 75);
-        motion.rect(x, y, 2, 1).fill(palette.sakuraLight);
+        const x = 266 + ((phase * wind) % 186);
+        const y = 82 + ((index * 19 + Math.floor(frame / 3)) % 128);
+        const petal = currentSeason === "autumn" ? palette.autumnLeaf :
+          currentSeason === "winter" ? palette.snow : palette.sakuraLight;
+        motion.rect(x, y, 2, 1).fill(petal);
         motion.rect(x + 1, y - 1, 1, 1).fill(palette.paperLight);
       }
     }
 
-    for (let index = 0; index < 3; index += 1) {
-      const x = 328 + ((frame * (index + 1)) % 26);
-      const y = 92 + index * 8 + (Math.floor(frame / 4) % 2);
+    for (let index = 0; index < 4; index += 1) {
+      const x = 430 + ((frame * (index + 1)) % 34);
+      const y = 147 + index * 5 + (Math.floor(frame / 4) % 2);
       motion.rect(x, y, 3, 1).fill(palette.oceanLight);
     }
+
+    const fishX = 430 + ((frame * 2) % 34);
+    const fishY = 151 + (Math.floor(frame / 8) % 5);
+    motion.rect(fishX, fishY, 4, 2).fill(palette.koi);
+    motion.rect(fishX - 2, fishY, 2, 1).fill(palette.redLight);
+    motion.rect(fishX + 3, fishY, 1, 1).fill(palette.woodDark);
+
+    const butterflyX = 332 + ((frame * 3) % 76);
+    const butterflyY = 206 + (Math.floor(frame / 6) % 9);
+    motion.rect(butterflyX - 2, butterflyY, 2, 1).fill(palette.sakuraLight);
+    motion.rect(butterflyX + 1, butterflyY, 2, 1).fill(palette.sakuraLight);
+    motion.rect(butterflyX, butterflyY, 1, 2).fill(palette.woodDark);
+
+    const birdX = 405 + ((frame * 2) % 72);
+    const birdY = 65 + (Math.floor(frame / 9) % 10);
+    motion.rect(birdX, birdY, 2, 1).fill(palette.bird);
+    motion.rect(birdX + 3, birdY - 1, 2, 1).fill(palette.bird);
+
+    const cloudX = 180 + ((frame / 2) % 220);
+    motion.rect(cloudX, 48, 15, 1).fill({ color: palette.paperLight, alpha: 0.2 });
+    motion.rect(cloudX + 4, 46, 8, 1).fill({ color: palette.paperLight, alpha: 0.2 });
   };
 
   return {
@@ -469,6 +536,10 @@ export function createIslandScene(app: Application): IslandScene {
       if (!hasMoved) center();
     },
     applyGrade(season, phase) {
+      if (season !== currentSeason) {
+        currentSeason = season;
+        renderWorld(currentSeason);
+      }
       sprite.tint = gradeFor(season, phase);
     },
     setWind(value) {
