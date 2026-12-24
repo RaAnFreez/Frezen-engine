@@ -25,7 +25,7 @@ npm run build
 
 ## Current vertical slice
 
-The current scene is a deterministic 32×28 isometric countryside island. It includes expanded shore and terrace terrain, rice paddies, a winding stream, koi pond, footpaths, a wooden bridge, shrine, torii, farmhouse, windmill, season-specific terrain and sakura palettes, drifting petals, koi, birds, butterflies, wind-swaying grass, integer zoom, and pointer panning.
+The current scene is a deterministic 32×28 isometric countryside island. It includes expanded shore and terrace terrain, rice paddies, a winding stream, koi pond, footpaths, a wooden bridge, shrine, torii, farmhouse, windmill, season-specific terrain and sakura palettes, drifting petals, koi, birds, butterflies, wind-swaying grass, integer zoom, and pointer panning. The decoration editor supports placing, selecting, dragging, and removing six small props on validated grass tiles.
 
 The PixiJS application is mounted client-side only. Its ticker and display objects are owned by the game component and destroyed on unmount. React renders the interface; the render loop does not update React state.
 
@@ -35,6 +35,9 @@ The PixiJS application is mounted client-side only. Its ticker and display objec
 - Use the mouse wheel or the zoom controls to switch between integer zoom levels 2×–5×.
 - Use the season and time controls to preview the current color grade.
 - In development, a Tweakpane panel exposes wind tuning.
+- Open **Decorate Island** to place, move, or remove lanterns, flowers, bamboo, rocks, benches, and fence pieces.
+
+Decoration placements are held in the current app session; local save, undo/redo, and JSON import/export remain part of a later editing phase.
 
 ## Rendering constraints
 
