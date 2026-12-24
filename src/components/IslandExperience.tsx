@@ -67,9 +67,9 @@ export default function IslandExperience() {
       </section>
 
       <aside className="map-note">
-        <span className="note-index">01 / 24 × 24</span>
-        <strong>THE FIRST TERRACE</strong>
-        <span>Rice fields · Sakura grove · Old shrine</span>
+        <span className="note-index">01 / 32 × 28</span>
+        <strong>SHIRAKAWA VILLAGE</strong>
+        <span>Rice terraces · Stream bridge · Windmill</span>
       </aside>
 
       <div className="world-caption" aria-hidden="true">
