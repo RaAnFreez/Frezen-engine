@@ -941,6 +941,50 @@ button {
   }
 }
 
+
+@media (max-width: 900px) {
+  .build-toggle {
+    left: 17px;
+    bottom: 112px;
+  }
+
+  .build-panel {
+    left: 14px;
+    bottom: 158px;
+  }
+}
+
+@media (max-width: 560px) {
+  .build-toggle {
+    left: 13px;
+    bottom: 88px;
+    min-height: 34px;
+    gap: 7px;
+    padding: 0 9px;
+  }
+
+  .build-toggle strong {
+    font-size: 7px;
+  }
+
+  .build-toggle small {
+    font-size: 7px;
+  }
+
+  .build-panel {
+    left: 13px;
+    bottom: 131px;
+    width: calc(100vw - 26px);
+    max-height: min(390px, calc(100svh - 168px));
+    padding: 14px;
+  }
+
+  .decoration-choice {
+    min-height: 73px;
+    font-size: 8px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
