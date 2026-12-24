@@ -52,4 +52,6 @@
 
 ## Current acceptance boundary
 
-Do not start phases 2–6 until the first 24×24 slice has been visually reviewed. The current branch must not add unrelated backend services, databases or heavy dependencies.
+- The active scene is the expanded 32×28 world with seasonal environment, a decoration editor and on-device decoration persistence.
+- Pixel-art composition and interaction still require browser screenshot review before release sign-off.
+- Keep island editing client-side; do not add unrelated backend services, databases or heavy dependencies.
