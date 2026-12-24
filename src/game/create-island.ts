@@ -396,7 +396,6 @@ function drawWorld(season: IslandSeason): Container {
   const ground = new Graphics();
   ground.rect(0, 0, ART_WIDTH, ART_HEIGHT).fill(0x77aaa0);
   ground.rect(0, 0, ART_WIDTH, 32).fill(0x82b6a8);
-  ground.rect(0, 300, ART_WIDTH, 100).fill(0x62958d);
   world.addChild(ground);
 
   const terrain = new Graphics();
