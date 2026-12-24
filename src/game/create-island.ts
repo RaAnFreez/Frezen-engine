@@ -185,7 +185,7 @@ function addDitherPatch(graphics: Graphics, center: Point, seed: number): void {
   }
 }
 
-function drawTerrain(graphics: Graphics): void {
+function drawTerrain(graphics: Graphics, season: IslandSeason): void {
   for (let diagonal = 0; diagonal < GRID_COLUMNS + GRID_ROWS - 1; diagonal += 1) {
     for (let col = 0; col < GRID_COLUMNS; col += 1) {
       const row = diagonal - col;
@@ -222,18 +222,31 @@ function drawTerrain(graphics: Graphics): void {
         color = palette.sand;
         outline = palette.sandShadow;
       } else if (isPaddy(col, row)) {
-        color = palette.oceanLight;
-        outline = palette.grassShadow;
+        color = season === "winter" ? palette.ice : palette.oceanLight;
+        outline = season === "winter" ? palette.stone : palette.grassShadow;
       } else if (isKoiPond(col, row) || isStream(col, row)) {
         color = isKoiPond(col, row) ? palette.oceanMid : palette.oceanLight;
         outline = palette.oceanDeep;
       } else {
         const variation = seededNoise(col * 2, row * 3);
-        color = variation > 0.72
-          ? palette.grassLight
-          : variation < 0.2
-            ? palette.grassDark
-            : palette.grass;
+        if (season === "winter") {
+          color = elevation > 0 || variation > 0.72 ? palette.snow : palette.grassDark;
+          outline = palette.stone;
+        } else if (season === "autumn") {
+          color = variation > 0.58
+            ? palette.autumnLeaf
+            : variation < 0.2
+              ? palette.autumnShadow
+              : palette.grass;
+        } else if (season === "summer") {
+          color = variation > 0.72 ? palette.grassSun : palette.grassLight;
+        } else {
+          color = variation > 0.72
+            ? palette.grassLight
+            : variation < 0.2
+              ? palette.grassDark
+              : palette.grass;
+        }
       }
 
       addDiamond(graphics, top, color, outline);
@@ -387,7 +400,7 @@ function drawWorld(season: IslandSeason): Container {
   world.addChild(ground);
 
   const terrain = new Graphics();
-  drawTerrain(terrain);
+  drawTerrain(terrain, season);
   world.addChild(terrain);
 
   const props = new Graphics();
