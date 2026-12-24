@@ -121,7 +121,7 @@ test("exports, imports and resets a layout with undo recovery", async ({ page })
 
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Reset" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Island decorations cleared" }))
+  await expect(page.getByRole("status").filter({ hasText: "Island decorations cleared" }).first())
     .toBeVisible();
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Last change undone" }))
