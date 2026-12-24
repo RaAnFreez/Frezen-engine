@@ -60,6 +60,7 @@ export default function IslandGame() {
         const initial = useIslandStore.getState();
         scene.applyGrade(initial.season, initial.dayPhase);
         scene.setWind(initial.wind);
+        scene.renderDecorations();
 
         candidate.stage.eventMode = "static";
         candidate.stage.hitArea = candidate.screen;
@@ -88,6 +89,13 @@ export default function IslandGame() {
             scene.applyGrade(state.season, state.dayPhase);
           }
           if (state.wind !== previous.wind) scene.setWind(state.wind);
+          if (
+            state.placedDecorations !== previous.placedDecorations ||
+            state.selectedDecorationId !== previous.selectedDecorationId ||
+            state.activeDecorationType !== previous.activeDecorationType
+          ) {
+            scene.renderDecorations();
+          }
         });
 
         candidate.ticker.add(() => scene.tick());
