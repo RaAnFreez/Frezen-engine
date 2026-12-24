@@ -4,6 +4,12 @@ import dynamic from "next/dynamic";
 import { useIslandStore } from "@/game/store";
 import { DECORATION_CATALOG } from "@/game/decorations";
 import { useEffect, useState } from "react";
+import type { ChangeEvent } from "react";
+import {
+  createIslandDecorationSave,
+  MAX_SAVE_FILE_BYTES,
+  parseIslandDecorationSave
+} from "@/game/decorations";
 
 const IslandGame = dynamic(() => import("@/components/IslandGame"), { ssr: false });
 
@@ -35,13 +41,65 @@ export default function IslandExperience() {
   const placementNotice = useIslandStore((state) => state.placementNotice);
   const setActiveDecorationType = useIslandStore((state) => state.setActiveDecorationType);
   const removeDecoration = useIslandStore((state) => state.removeDecoration);
+  const undo = useIslandStore((state) => state.undo);
+  const redo = useIslandStore((state) => state.redo);
+  const resetDecorations = useIslandStore((state) => state.resetDecorations);
+  const historyPastCount = useIslandStore((state) => state.historyPast.length);
+  const historyFutureCount = useIslandStore((state) => state.historyFuture.length);
   const [buildOpen, setBuildOpen] = useState(false);
+  const [fileNotice, setFileNotice] = useState<string | null>(null);
+  const [fileNoticeError, setFileNoticeError] = useState(false);
 
   useEffect(() => {
     void useIslandStore.persist.rehydrate().catch(() => {
       useIslandStore.getState().setHasHydrated(true);
     });
   }, []);
+
+  const exportIsland = () => {
+    const save = createIslandDecorationSave(useIslandStore.getState().placedDecorations);
+    const blob = new Blob([JSON.stringify(save, null, 2)], {
+      type: "application/json"
+    });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `komorebi-island-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
+    setFileNotice("Island layout exported.");
+    setFileNoticeError(false);
+  };
+
+  const importIsland = async (event: ChangeEvent<HTMLInputElement>) => {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (!file) return;
+
+    try {
+      if (file.size > MAX_SAVE_FILE_BYTES) {
+        throw new Error("The save file is larger than 512 KB.");
+      }
+      const decorations = parseIslandDecorationSave(await file.text());
+      useIslandStore.getState().replaceDecorations(decorations);
+      setFileNotice(`Imported ${decorations.length} decorations.`);
+      setFileNoticeError(false);
+    } catch (error) {
+      setFileNotice(error instanceof Error ? error.message : "Could not read this save file.");
+      setFileNoticeError(true);
+    } finally {
+      input.value = "";
+    }
+  };
+
+  const resetIsland = () => {
+    if (!window.confirm("Remove every decoration from this island? This can be undone.")) return;
+    resetDecorations();
+    setFileNotice("Island decorations cleared. Use Undo to restore them.");
+    setFileNoticeError(false);
+  };
   const selectedDecoration = placedDecorations.find((item) => item.id === selectedDecorationId);
   const selectedDefinition = selectedDecoration
     ? DECORATION_CATALOG.find((item) => item.id === selectedDecoration.type)
@@ -148,6 +206,32 @@ export default function IslandExperience() {
             ))}
           </div>
 
+          <div className="edit-history">
+            <button type="button" onClick={undo} disabled={historyPastCount === 0}>
+              <span aria-hidden="true">↶</span> Undo
+            </button>
+            <button type="button" onClick={redo} disabled={historyFutureCount === 0}>
+              <span aria-hidden="true">↷</span> Redo
+            </button>
+            <span>{historyPastCount} / 50 steps</span>
+          </div>
+
+          <div className="save-tools">
+            <button type="button" onClick={exportIsland}>Export JSON</button>
+            <label className="import-save">
+              Import JSON
+              <input
+                type="file"
+                accept=".json,application/json"
+                aria-label="Import island JSON save"
+                onChange={importIsland}
+              />
+            </label>
+            <button type="button" className="reset-save" onClick={resetIsland}>
+              Reset
+            </button>
+          </div>
+
           <div className="build-panel-footer">
             {activeDecorationType ? (
               <>
@@ -171,6 +255,11 @@ export default function IslandExperience() {
               <p>Select an item, then tap the island. Drag placed items to move them. Changes save automatically on this device.</p>
             )}
             {placementNotice && <span className="placement-notice" role="status">{placementNotice}</span>}
+            {fileNotice && (
+              <span className={`placement-notice ${fileNoticeError ? "is-error" : ""}`} role="status">
+                {fileNotice}
+              </span>
+            )}
           </div>
         </aside>
       )}

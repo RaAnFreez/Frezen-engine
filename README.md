@@ -37,7 +37,7 @@ The PixiJS application is mounted client-side only. Its ticker and display objec
 - In development, a Tweakpane panel exposes wind tuning.
 - Open **Decorate Island** to place, move, or remove lanterns, flowers, bamboo, rocks, benches, and fence pieces.
 
-Decoration placements are saved automatically in browser local storage and restored when the same browser opens the island again. Data is limited to this device and browser profile; it is not cloud-synced. Undo/redo and JSON import/export remain planned editing features.
+Decoration placements are saved automatically in browser local storage and restored when the same browser opens the island again. Data is limited to this device and browser profile; it is not cloud-synced. Undo and Redo support up to 50 decoration edits. Export creates a versioned JSON save; Import validates the file before replacing the current layout. Reset clears placed decorations and can be undone. Save files are portable, while automatic browser storage remains local to this device.
 
 ## Rendering constraints
 

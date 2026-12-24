@@ -41,8 +41,9 @@
 
 ### 5 — Editing and persistence
 - Automatic local save and restore for placed decorations, with versioned data validation.
-- Command-based undo/redo.
-- JSON export/import and reset.
+- Bounded 50-step undo/redo history for decoration edits.
+- Versioned JSON export/import with schema, bounds, ID and footprint validation.
+- Reset decorations with undo support.
 
 ### 6 — Polish and performance
 - Dev sprite gallery at 4× zoom.

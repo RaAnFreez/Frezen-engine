@@ -723,6 +723,112 @@ button {
   color: #edbdc4;
 }
 
+
+.edit-history {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 0 2px;
+  border-top: 1px solid rgba(221, 231, 214, 0.1);
+}
+
+.edit-history button,
+.save-tools button,
+.import-save {
+  display: inline-flex;
+  min-height: 31px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 1px solid rgba(221, 231, 214, 0.16);
+  border-radius: 9px;
+  background: rgba(190, 220, 190, 0.065);
+  color: #d9e3d4;
+  font-size: 9px;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, opacity 140ms ease;
+}
+
+.edit-history button:hover:not(:disabled),
+.save-tools button:hover,
+.import-save:hover {
+  border-color: rgba(197, 222, 192, 0.32);
+  background: rgba(190, 220, 190, 0.12);
+}
+
+.edit-history button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.edit-history button span {
+  color: #e2c58f;
+  font-size: 15px;
+}
+
+.edit-history > span {
+  margin-left: auto;
+  color: #82998c;
+  font-size: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.save-tools {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) 0.72fr;
+  gap: 7px;
+}
+
+.save-tools button,
+.import-save {
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.import-save {
+  position: relative;
+  overflow: hidden;
+}
+
+.import-save input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.import-save:focus-within {
+  outline: 2px solid #e4ce9b;
+  outline-offset: 3px;
+}
+
+.save-tools .reset-save {
+  border-color: rgba(214, 132, 115, 0.28);
+  background: rgba(177, 82, 70, 0.1);
+  color: #efb9a8;
+}
+
+.save-tools .reset-save:hover {
+  border-color: rgba(214, 132, 115, 0.48);
+  background: rgba(177, 82, 70, 0.18);
+}
+
+.placement-notice.is-error {
+  color: #efaa96;
+}
+
+@media (max-width: 560px) {
+  .edit-history button,
+  .save-tools button,
+  .import-save {
+    min-height: 34px;
+    padding: 0 7px;
+    font-size: 8px;
+  }
+}
+
 .build-panel-footer {
   display: grid;
   gap: 9px;
