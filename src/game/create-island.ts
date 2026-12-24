@@ -907,12 +907,9 @@ export function createIslandScene(app: Application): IslandScene {
       const tile = tileAtWorld(worldX, worldY);
 
       if (draggingDecorationId) {
-        if (tile) {
-          dragCandidate = {
-            col: tile.col - dragOffset.col,
-            row: tile.row - dragOffset.row
-          };
-        }
+        dragCandidate = tile
+          ? { col: tile.col - dragOffset.col, row: tile.row - dragOffset.row }
+          : null;
         renderDecorations();
         return;
       }
