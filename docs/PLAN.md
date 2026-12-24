@@ -35,12 +35,13 @@
 - Day/night, weather and four seasonal palette/crop variants.
 
 ### 4 — Item registry and decoration
-- Generated sprites by key with hand-drawn PNG/Aseprite replacement metadata.
-- Inventory categories, placement ghost, footprint validation, rotate/design variants and selection handles.
+- Decoration catalog with hand-drawn whole-pixel props.
+- Inventory categories, placement preview, footprint validation and selection.
+- Place, move and remove decorations.
 
 ### 5 — Editing and persistence
+- Automatic local save and restore for placed decorations, with versioned data validation.
 - Command-based undo/redo.
-- Chunk-aware edits and debounced local save.
 - JSON export/import and reset.
 
 ### 6 — Polish and performance
@@ -51,4 +52,6 @@
 
 ## Current acceptance boundary
 
-Do not start phases 2–6 until the first 24×24 slice has been visually reviewed. The current branch must not add unrelated backend services, databases or heavy dependencies.
+- The active scene is the expanded 32×28 world with seasonal environment, a decoration editor and on-device decoration persistence.
+- Pixel-art composition and interaction still require browser screenshot review before release sign-off.
+- Keep island editing client-side; do not add unrelated backend services, databases or heavy dependencies.

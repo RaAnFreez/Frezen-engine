@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useIslandStore } from "@/game/store";
 import { DECORATION_CATALOG } from "@/game/decorations";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 const IslandGame = dynamic(() => import("@/components/IslandGame"), { ssr: false });
 
@@ -28,13 +28,20 @@ export default function IslandExperience() {
   const cycleSeason = useIslandStore((state) => state.cycleSeason);
   const cycleDayPhase = useIslandStore((state) => state.cycleDayPhase);
   const setZoom = useIslandStore((state) => state.setZoom);
-  const [buildOpen, setBuildOpen] = useState(false);
+  const hasHydrated = useIslandStore((state) => state.hasHydrated);
   const activeDecorationType = useIslandStore((state) => state.activeDecorationType);
   const selectedDecorationId = useIslandStore((state) => state.selectedDecorationId);
   const placedDecorations = useIslandStore((state) => state.placedDecorations);
   const placementNotice = useIslandStore((state) => state.placementNotice);
   const setActiveDecorationType = useIslandStore((state) => state.setActiveDecorationType);
   const removeDecoration = useIslandStore((state) => state.removeDecoration);
+  const [buildOpen, setBuildOpen] = useState(false);
+
+  useEffect(() => {
+    void useIslandStore.persist.rehydrate().catch(() => {
+      useIslandStore.getState().setHasHydrated(true);
+    });
+  }, []);
   const selectedDecoration = placedDecorations.find((item) => item.id === selectedDecorationId);
   const selectedDefinition = selectedDecoration
     ? DECORATION_CATALOG.find((item) => item.id === selectedDecoration.type)
@@ -101,11 +108,12 @@ export default function IslandExperience() {
         type="button"
         aria-expanded={buildOpen}
         aria-controls="decoration-panel"
+        disabled={!hasHydrated}
         onClick={toggleBuildPanel}
       >
         <span aria-hidden="true">✿</span>
         <strong>{buildOpen ? "CLOSE EDITOR" : "DECORATE ISLAND"}</strong>
-        <small>{placedDecorations.length} placed</small>
+        <small>{hasHydrated ? `${placedDecorations.length} · SAVED` : "RESTORING..."}</small>
       </button>
 
       {buildOpen && (
@@ -143,7 +151,7 @@ export default function IslandExperience() {
           <div className="build-panel-footer">
             {activeDecorationType ? (
               <>
-                <p>Tap a clear grass tile to place. Choose another item to switch.</p>
+                <p>Tap a clear grass tile to place. Your island saves automatically on this device.</p>
                 <button
                   type="button"
                   className="build-secondary"
@@ -160,7 +168,7 @@ export default function IslandExperience() {
                 >Remove decoration</button>
               </>
             ) : (
-              <p>Select an item, then tap the island. Drag placed items to move them.</p>
+              <p>Select an item, then tap the island. Drag placed items to move them. Changes save automatically on this device.</p>
             )}
             {placementNotice && <span className="placement-notice" role="status">{placementNotice}</span>}
           </div>

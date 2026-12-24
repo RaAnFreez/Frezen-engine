@@ -61,3 +61,48 @@ export function getDecorationDefinition(type: DecorationType) {
 export function isDecorationType(value: unknown): value is DecorationType {
   return DECORATION_CATALOG.some((item) => item.id === value);
 }
+
+
+export function normalizePlacedDecorations(value: unknown): PlacedDecoration[] {
+  if (!Array.isArray(value)) return [];
+
+  const normalized: PlacedDecoration[] = [];
+  const seenIds = new Set<string>();
+
+  for (const entry of value) {
+    if (!entry || typeof entry !== "object") continue;
+    const candidate = entry as Record<string, unknown>;
+
+    if (
+      typeof candidate.id !== "string" ||
+      candidate.id.length === 0 ||
+      candidate.id.length > 80 ||
+      seenIds.has(candidate.id) ||
+      !isDecorationType(candidate.type) ||
+      !Number.isInteger(candidate.col) ||
+      !Number.isInteger(candidate.row)
+    ) continue;
+
+    const footprint = getDecorationDefinition(candidate.type).footprint;
+    const col = candidate.col as number;
+    const row = candidate.row as number;
+
+    if (
+      col < 0 || row < 0 ||
+      col + footprint.width > 32 ||
+      row + footprint.height > 28
+    ) continue;
+
+    seenIds.add(candidate.id);
+    normalized.push({
+      id: candidate.id,
+      type: candidate.type,
+      col,
+      row
+    });
+
+    if (normalized.length === 100) break;
+  }
+
+  return normalized;
+}
