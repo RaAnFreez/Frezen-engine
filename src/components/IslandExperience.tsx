@@ -34,7 +34,6 @@ export default function IslandExperience() {
   const placedDecorations = useIslandStore((state) => state.placedDecorations);
   const placementNotice = useIslandStore((state) => state.placementNotice);
   const setActiveDecorationType = useIslandStore((state) => state.setActiveDecorationType);
-  const selectPlacedDecoration = useIslandStore((state) => state.selectPlacedDecoration);
   const removeDecoration = useIslandStore((state) => state.removeDecoration);
   const selectedDecoration = placedDecorations.find((item) => item.id === selectedDecorationId);
   const selectedDefinition = selectedDecoration
@@ -42,10 +41,8 @@ export default function IslandExperience() {
     : null;
 
   const toggleBuildPanel = () => {
-    setBuildOpen((open) => {
-      if (open) setActiveDecorationType(null);
-      return !open;
-    });
+    if (buildOpen) setActiveDecorationType(null);
+    setBuildOpen(!buildOpen);
   };
 
   return (
@@ -135,7 +132,6 @@ export default function IslandExperience() {
                 aria-pressed={activeDecorationType === item.id}
                 onClick={() => {
                   setActiveDecorationType(activeDecorationType === item.id ? null : item.id);
-                  selectPlacedDecoration(null);
                 }}
               >
                 <span className={`decoration-glyph ${item.category}`} aria-hidden="true">{item.glyph}</span>
