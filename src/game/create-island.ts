@@ -902,20 +902,19 @@ export function createIslandScene(app: Application): IslandScene {
       renderDecorations();
     },
     onPointerMove(event) {
-      const worldX = (event.global.x - cameraX) / zoom;
-      const worldY = (event.global.y - cameraY) / zoom;
-      const tile = tileAtWorld(worldX, worldY);
+      const activeTool = useIslandStore.getState().activeDecorationType;
+      if (draggingDecorationId || activeTool) {
+        const worldX = (event.global.x - cameraX) / zoom;
+        const worldY = (event.global.y - cameraY) / zoom;
+        const tile = tileAtWorld(worldX, worldY);
 
-      if (draggingDecorationId) {
-        dragCandidate = tile
-          ? { col: tile.col - dragOffset.col, row: tile.row - dragOffset.row }
-          : null;
-        renderDecorations();
-        return;
-      }
-
-      if (useIslandStore.getState().activeDecorationType) {
-        pointerTile = tile;
+        if (draggingDecorationId) {
+          dragCandidate = tile
+            ? { col: tile.col - dragOffset.col, row: tile.row - dragOffset.row }
+            : null;
+        } else {
+          pointerTile = tile;
+        }
         renderDecorations();
         return;
       }
