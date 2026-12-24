@@ -2,6 +2,8 @@
 
 import dynamic from "next/dynamic";
 import { useIslandStore } from "@/game/store";
+import { DECORATION_CATALOG } from "@/game/decorations";
+import { useState } from "react";
 
 const IslandGame = dynamic(() => import("@/components/IslandGame"), { ssr: false });
 
@@ -26,6 +28,22 @@ export default function IslandExperience() {
   const cycleSeason = useIslandStore((state) => state.cycleSeason);
   const cycleDayPhase = useIslandStore((state) => state.cycleDayPhase);
   const setZoom = useIslandStore((state) => state.setZoom);
+  const [buildOpen, setBuildOpen] = useState(false);
+  const activeDecorationType = useIslandStore((state) => state.activeDecorationType);
+  const selectedDecorationId = useIslandStore((state) => state.selectedDecorationId);
+  const placedDecorations = useIslandStore((state) => state.placedDecorations);
+  const placementNotice = useIslandStore((state) => state.placementNotice);
+  const setActiveDecorationType = useIslandStore((state) => state.setActiveDecorationType);
+  const removeDecoration = useIslandStore((state) => state.removeDecoration);
+  const selectedDecoration = placedDecorations.find((item) => item.id === selectedDecorationId);
+  const selectedDefinition = selectedDecoration
+    ? DECORATION_CATALOG.find((item) => item.id === selectedDecoration.type)
+    : null;
+
+  const toggleBuildPanel = () => {
+    if (buildOpen) setActiveDecorationType(null);
+    setBuildOpen(!buildOpen);
+  };
 
   return (
     <main className="island-shell">
@@ -77,6 +95,77 @@ export default function IslandExperience() {
         <span>JAPANESE COUNTRYSIDE</span>
         <span className="caption-line" />
       </div>
+
+      <button
+        className={`build-toggle ${buildOpen ? "is-open" : ""}`}
+        type="button"
+        aria-expanded={buildOpen}
+        aria-controls="decoration-panel"
+        onClick={toggleBuildPanel}
+      >
+        <span aria-hidden="true">✿</span>
+        <strong>{buildOpen ? "CLOSE EDITOR" : "DECORATE ISLAND"}</strong>
+        <small>{placedDecorations.length} placed</small>
+      </button>
+
+      {buildOpen && (
+        <aside className="build-panel" id="decoration-panel" aria-label="Island decoration editor">
+          <div className="build-panel-heading">
+            <div>
+              <span className="build-panel-kicker">ISLAND EDITOR</span>
+              <strong>Little details</strong>
+            </div>
+            <button
+              type="button"
+              className="build-close"
+              aria-label="Close decoration editor"
+              onClick={toggleBuildPanel}
+            >×</button>
+          </div>
+
+          <div className="decoration-grid">
+            {DECORATION_CATALOG.map((item) => (
+              <button
+                className={`decoration-choice ${activeDecorationType === item.id ? "is-active" : ""}`}
+                type="button"
+                key={item.id}
+                aria-pressed={activeDecorationType === item.id}
+                onClick={() => {
+                  setActiveDecorationType(activeDecorationType === item.id ? null : item.id);
+                }}
+              >
+                <span className={`decoration-glyph ${item.category}`} aria-hidden="true">{item.glyph}</span>
+                <span>{item.name}</span>
+              </button>
+            ))}
+          </div>
+
+          <div className="build-panel-footer">
+            {activeDecorationType ? (
+              <>
+                <p>Tap a clear grass tile to place. Choose another item to switch.</p>
+                <button
+                  type="button"
+                  className="build-secondary"
+                  onClick={() => setActiveDecorationType(null)}
+                >Stop placing</button>
+              </>
+            ) : selectedDecoration && selectedDefinition ? (
+              <>
+                <p><strong>{selectedDefinition.name}</strong> · Drag it on the island to move.</p>
+                <button
+                  type="button"
+                  className="build-danger"
+                  onClick={() => removeDecoration(selectedDecoration.id)}
+                >Remove decoration</button>
+              </>
+            ) : (
+              <p>Select an item, then tap the island. Drag placed items to move them.</p>
+            )}
+            {placementNotice && <span className="placement-notice" role="status">{placementNotice}</span>}
+          </div>
+        </aside>
+      )}
 
       <footer className="bottom-dock">
         <div className="dock-context">

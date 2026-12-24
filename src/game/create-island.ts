@@ -5,7 +5,10 @@ import {
   Sprite
 } from "pixi.js";
 import type { Application, FederatedPointerEvent } from "pixi.js";
+import { useIslandStore } from "./store";
 import type { DayPhase, IslandSeason } from "./store";
+import { getDecorationDefinition } from "./decorations";
+import type { DecorationType, PlacedDecoration } from "./decorations";
 
 const ART_WIDTH = 640;
 const ART_HEIGHT = 400;
@@ -77,6 +80,7 @@ export interface IslandScene {
   resize: () => void;
   applyGrade: (season: IslandSeason, phase: DayPhase) => void;
   setWind: (value: number) => void;
+  renderDecorations: () => void;
   tick: () => void;
   onPointerDown: (event: FederatedPointerEvent) => void;
   onPointerMove: (event: FederatedPointerEvent) => void;
@@ -391,6 +395,195 @@ function drawWindmill(graphics: Graphics, x: number, y: number): void {
   graphics.rect(x - 1, y - 42, 2, 3).fill(palette.woodDark);
 }
 
+
+type GridTile = { col: number; row: number };
+
+const protectedAreas = [
+  { left: 248, top: 101, right: 289, bottom: 140 },
+  { left: 445, top: 157, right: 486, bottom: 194 },
+  { left: 318, top: 116, right: 364, bottom: 160 },
+  { left: 273, top: 165, right: 315, bottom: 199 },
+  { left: 346, top: 157, right: 390, bottom: 184 },
+  { left: 393, top: 172, right: 449, bottom: 213 },
+  { left: 436, top: 98, right: 493, bottom: 174 },
+  { left: 294, top: 187, right: 383, bottom: 231 }
+];
+
+function tileAtWorld(x: number, y: number): GridTile | null {
+  let best: GridTile | null = null;
+  let bestDistance = Number.POSITIVE_INFINITY;
+
+  for (let row = 0; row < GRID_ROWS; row += 1) {
+    for (let col = 0; col < GRID_COLUMNS; col += 1) {
+      if (!isIsland(col, row)) continue;
+      const center = tilePoint(col, row, elevationAt(col, row));
+      const distance = Math.abs(x - center.x) / TILE_HALF_WIDTH +
+        Math.abs(y - center.y) / TILE_HALF_HEIGHT;
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        best = { col, row };
+      }
+    }
+  }
+
+  return bestDistance <= 1.15 ? best : null;
+}
+
+function footprintsOverlap(
+  a: GridTile,
+  aType: DecorationType,
+  b: GridTile,
+  bType: DecorationType
+): boolean {
+  const aSize = getDecorationDefinition(aType).footprint;
+  const bSize = getDecorationDefinition(bType).footprint;
+  return a.col < b.col + bSize.width &&
+    a.col + aSize.width > b.col &&
+    a.row < b.row + bSize.height &&
+    a.row + aSize.height > b.row;
+}
+
+function canPlaceDecoration(
+  type: DecorationType,
+  col: number,
+  row: number,
+  decorations: PlacedDecoration[],
+  ignoredId?: string
+): boolean {
+  const footprint = getDecorationDefinition(type).footprint;
+  let footprintElevation: number | null = null;
+
+  for (let rowOffset = 0; rowOffset < footprint.height; rowOffset += 1) {
+    for (let colOffset = 0; colOffset < footprint.width; colOffset += 1) {
+      const tileCol = col + colOffset;
+      const tileRow = row + rowOffset;
+      if (
+        tileCol < 0 || tileCol >= GRID_COLUMNS ||
+        tileRow < 0 || tileRow >= GRID_ROWS ||
+        !isIsland(tileCol, tileRow) ||
+        isPaddy(tileCol, tileRow) ||
+        isKoiPond(tileCol, tileRow) ||
+        isStream(tileCol, tileRow)
+      ) return false;
+
+      const shore = !isIsland(tileCol - 1, tileRow) ||
+        !isIsland(tileCol + 1, tileRow) ||
+        !isIsland(tileCol, tileRow - 1) ||
+        !isIsland(tileCol, tileRow + 1);
+      if (shore) return false;
+
+      const elevation = elevationAt(tileCol, tileRow);
+      if (footprintElevation !== null && elevation !== footprintElevation) return false;
+      footprintElevation = elevation;
+
+      const center = tilePoint(tileCol, tileRow, elevation);
+      if (protectedAreas.some((area) =>
+        center.x >= area.left && center.x <= area.right &&
+        center.y >= area.top && center.y <= area.bottom
+      )) return false;
+    }
+  }
+
+  const candidate = { col, row };
+  return !decorations.some((item) =>
+    item.id !== ignoredId &&
+    footprintsOverlap(candidate, type, { col: item.col, row: item.row }, item.type)
+  );
+}
+
+function decorationAtPoint(
+  x: number,
+  y: number,
+  decorations: PlacedDecoration[]
+): PlacedDecoration | null {
+  for (let index = decorations.length - 1; index >= 0; index -= 1) {
+    const item = decorations[index];
+    const footprint = getDecorationDefinition(item.type).footprint;
+    const center = tilePoint(item.col, item.row, elevationAt(item.col, item.row));
+    const left = center.x - 9;
+    const right = center.x + footprint.width * 16 + 5;
+    if (x >= left && x <= right && y >= center.y - 25 && y <= center.y + 7) {
+      return item;
+    }
+  }
+  return null;
+}
+
+function drawDecoration(
+  graphics: Graphics,
+  type: DecorationType,
+  x: number,
+  y: number,
+  alpha = 1,
+  selected = false,
+  valid = true
+): void {
+  const fill = (color: number) => ({ color, alpha });
+  graphics
+    .poly([x, y + 1, x + 7, y + 4, x, y + 7, x - 7, y + 4])
+    .fill(fill(0x294c43));
+
+  if (type === "stone_lantern") {
+    graphics.rect(x - 4, y - 1, 8, 3).fill(fill(palette.stoneDark));
+    graphics.rect(x - 3, y - 4, 6, 4).fill(fill(palette.stone));
+    graphics.rect(x - 2, y - 12, 4, 8).fill(fill(palette.stoneLight));
+    graphics.rect(x - 5, y - 16, 10, 3).fill(fill(palette.stoneDark));
+    graphics.rect(x - 4, y - 18, 8, 2).fill(fill(palette.stoneLight));
+    graphics.rect(x - 2, y - 15, 4, 5).fill(fill(palette.paperLight));
+    graphics.rect(x - 1, y - 14, 2, 3).fill(fill(0xe3bd79));
+  } else if (type === "flower_patch") {
+    const flowers = [-4, 0, 4];
+    for (let index = 0; index < flowers.length; index += 1) {
+      const offset = flowers[index];
+      const top = y - 5 - (index % 2) * 2;
+      graphics.rect(x + offset, top + 2, 1, 5).fill(fill(palette.grassDark));
+      graphics.rect(x + offset - 2, top, 2, 2).fill(fill(index === 1 ? palette.sakuraLight : palette.redLight));
+      graphics.rect(x + offset + 1, top, 2, 2).fill(fill(index === 1 ? palette.sakura : palette.paperLight));
+      graphics.rect(x + offset - 1, top - 1, 2, 2).fill(fill(palette.paperLight));
+      graphics.rect(x + offset, top, 1, 1).fill(fill(palette.sandLight));
+    }
+    graphics.rect(x - 6, y + 1, 12, 2).fill(fill(palette.grassShadow));
+  } else if (type === "bamboo_cluster") {
+    graphics.rect(x - 5, y - 16, 2, 17).fill(fill(palette.grassDark));
+    graphics.rect(x - 1, y - 19, 2, 20).fill(fill(0x567f52));
+    graphics.rect(x + 3, y - 14, 2, 15).fill(fill(palette.leaf));
+    graphics.rect(x - 6, y - 12, 4, 1).fill(fill(palette.leafLight));
+    graphics.rect(x - 3, y - 16, 4, 1).fill(fill(palette.leafLight));
+    graphics.rect(x + 1, y - 10, 4, 1).fill(fill(palette.leafLight));
+    graphics.rect(x - 8, y - 17, 4, 2).fill(fill(palette.leaf));
+    graphics.rect(x + 2, y - 21, 5, 2).fill(fill(palette.leafLight));
+    graphics.rect(x + 3, y - 13, 4, 2).fill(fill(palette.leaf));
+    graphics.rect(x - 5, y + 1, 11, 2).fill(fill(palette.grassShadow));
+  } else if (type === "garden_rock") {
+    graphics.rect(x - 7, y - 3, 4, 3).fill(fill(palette.stoneDark));
+    graphics.rect(x - 5, y - 6, 8, 6).fill(fill(palette.stone));
+    graphics.rect(x - 1, y - 8, 5, 7).fill(fill(palette.stoneLight));
+    graphics.rect(x + 3, y - 4, 4, 4).fill(fill(palette.stoneDark));
+    graphics.rect(x - 3, y - 5, 3, 2).fill(fill(palette.paperLight));
+  } else if (type === "wooden_bench") {
+    graphics.rect(x - 7, y - 7, 22, 3).fill(fill(palette.woodDark));
+    graphics.rect(x - 6, y - 8, 20, 2).fill(fill(palette.woodLight));
+    graphics.rect(x - 5, y - 4, 2, 5).fill(fill(palette.woodDark));
+    graphics.rect(x + 9, y - 4, 2, 5).fill(fill(palette.woodDark));
+    graphics.rect(x - 7, y - 12, 3, 7).fill(fill(palette.wood));
+    graphics.rect(x + 10, y - 12, 3, 7).fill(fill(palette.wood));
+    graphics.rect(x - 7, y - 12, 20, 2).fill(fill(palette.woodLight));
+  } else if (type === "wood_fence") {
+    graphics.rect(x - 6, y - 12, 3, 14).fill(fill(palette.woodDark));
+    graphics.rect(x + 4, y - 12, 3, 14).fill(fill(palette.woodDark));
+    graphics.rect(x - 7, y - 10, 14, 2).fill(fill(palette.woodLight));
+    graphics.rect(x - 7, y - 5, 14, 2).fill(fill(palette.wood));
+    graphics.rect(x - 5, y - 13, 2, 2).fill(fill(palette.paperLight));
+    graphics.rect(x + 5, y - 13, 2, 2).fill(fill(palette.paperLight));
+  }
+
+  if (selected || !valid) {
+    graphics
+      .poly([x, y - 1, x + 9, y + 4, x, y + 9, x - 9, y + 4])
+      .stroke({ color: valid ? palette.sandLight : palette.redLight, width: 1, alpha });
+  }
+}
+
 function drawWorld(season: IslandSeason): Container {
   const world = new Container();
   const ground = new Graphics();
@@ -470,6 +663,10 @@ export function createIslandScene(app: Application): IslandScene {
   sprite.eventMode = "none";
   app.stage.addChild(sprite);
 
+  const decorationLayer = new Graphics();
+  decorationLayer.eventMode = "none";
+  app.stage.addChild(decorationLayer);
+
   const motion = new Graphics();
   motion.eventMode = "none";
   app.stage.addChild(motion);
@@ -481,10 +678,69 @@ export function createIslandScene(app: Application): IslandScene {
   let frame = 0;
   let hasMoved = false;
   let dragPoint: Point | null = null;
+  let pointerTile: GridTile | null = null;
+  let draggingDecorationId: string | null = null;
+  let dragOffset: GridTile = { col: 0, row: 0 };
+  let dragCandidate: GridTile | null = null;
+
+  const renderDecorations = (): void => {
+    decorationLayer.clear();
+    const state = useIslandStore.getState();
+    const sorted = [...state.placedDecorations].sort((a, b) =>
+      tilePoint(a.col, a.row, elevationAt(a.col, a.row)).y -
+      tilePoint(b.col, b.row, elevationAt(b.col, b.row)).y
+    );
+
+    for (const item of sorted) {
+      const center = tilePoint(item.col, item.row, elevationAt(item.col, item.row));
+      drawDecoration(
+        decorationLayer,
+        item.type,
+        center.x,
+        center.y,
+        1,
+        item.id === state.selectedDecorationId
+      );
+    }
+
+    if (state.activeDecorationType && pointerTile) {
+      const center = tilePoint(
+        pointerTile.col,
+        pointerTile.row,
+        elevationAt(pointerTile.col, pointerTile.row)
+      );
+      const valid = canPlaceDecoration(
+        state.activeDecorationType,
+        pointerTile.col,
+        pointerTile.row,
+        state.placedDecorations
+      );
+      drawDecoration(decorationLayer, state.activeDecorationType, center.x, center.y, 0.58, false, valid);
+    } else if (draggingDecorationId && dragCandidate) {
+      const item = state.placedDecorations.find((entry) => entry.id === draggingDecorationId);
+      if (item) {
+        const center = tilePoint(
+          dragCandidate.col,
+          dragCandidate.row,
+          elevationAt(dragCandidate.col, dragCandidate.row)
+        );
+        const valid = canPlaceDecoration(
+          item.type,
+          dragCandidate.col,
+          dragCandidate.row,
+          state.placedDecorations,
+          item.id
+        );
+        drawDecoration(decorationLayer, item.type, center.x, center.y, 0.68, false, valid);
+      }
+    }
+  };
 
   const sync = (): void => {
     sprite.position.set(Math.round(cameraX), Math.round(cameraY));
     sprite.scale.set(zoom);
+    decorationLayer.position.set(Math.round(cameraX), Math.round(cameraY));
+    decorationLayer.scale.set(zoom);
     motion.position.set(Math.round(cameraX), Math.round(cameraY));
     motion.scale.set(zoom);
   };
@@ -603,10 +859,66 @@ export function createIslandScene(app: Application): IslandScene {
       frame += 1;
       if (frame % 5 === 0) drawMotion();
     },
+    renderDecorations,
+
     onPointerDown(event) {
+      const worldX = (event.global.x - cameraX) / zoom;
+      const worldY = (event.global.y - cameraY) / zoom;
+      const tile = tileAtWorld(worldX, worldY);
+      pointerTile = tile;
+      const state = useIslandStore.getState();
+
+      if (state.activeDecorationType) {
+        if (tile && canPlaceDecoration(
+          state.activeDecorationType,
+          tile.col,
+          tile.row,
+          state.placedDecorations
+        )) {
+          state.addDecoration(state.activeDecorationType, tile.col, tile.row);
+        } else {
+          state.setPlacementNotice("Choose a clear grass tile away from paths and buildings.");
+        }
+        renderDecorations();
+        return;
+      }
+
+      const picked = decorationAtPoint(worldX, worldY, state.placedDecorations);
+      if (picked) {
+        state.selectPlacedDecoration(picked.id);
+        draggingDecorationId = picked.id;
+        const anchorTile = tile ?? { col: picked.col, row: picked.row };
+        dragOffset = {
+          col: anchorTile.col - picked.col,
+          row: anchorTile.row - picked.row
+        };
+        dragCandidate = { col: picked.col, row: picked.row };
+        renderDecorations();
+        return;
+      }
+
+      state.selectPlacedDecoration(null);
       dragPoint = { x: event.global.x, y: event.global.y };
+      renderDecorations();
     },
     onPointerMove(event) {
+      const activeTool = useIslandStore.getState().activeDecorationType;
+      if (draggingDecorationId || activeTool) {
+        const worldX = (event.global.x - cameraX) / zoom;
+        const worldY = (event.global.y - cameraY) / zoom;
+        const tile = tileAtWorld(worldX, worldY);
+
+        if (draggingDecorationId) {
+          dragCandidate = tile
+            ? { col: tile.col - dragOffset.col, row: tile.row - dragOffset.row }
+            : null;
+        } else {
+          pointerTile = tile;
+        }
+        renderDecorations();
+        return;
+      }
+
       if (!dragPoint) return;
       const next = { x: event.global.x, y: event.global.y };
       const dx = Math.round(next.x - dragPoint.x);
@@ -617,7 +929,28 @@ export function createIslandScene(app: Application): IslandScene {
       }
     },
     onPointerUp() {
+      const state = useIslandStore.getState();
+      if (draggingDecorationId && dragCandidate) {
+        const item = state.placedDecorations.find((entry) => entry.id === draggingDecorationId);
+        if (item && (dragCandidate.col !== item.col || dragCandidate.row !== item.row)) {
+          if (canPlaceDecoration(
+            item.type,
+            dragCandidate.col,
+            dragCandidate.row,
+            state.placedDecorations,
+            item.id
+          )) {
+            state.moveDecoration(item.id, dragCandidate.col, dragCandidate.row);
+          } else {
+            state.setPlacementNotice("That spot is occupied or cannot be built on.");
+          }
+        }
+      }
+      draggingDecorationId = null;
+      dragCandidate = null;
       dragPoint = null;
+      pointerTile = null;
+      renderDecorations();
     }
   };
 }
