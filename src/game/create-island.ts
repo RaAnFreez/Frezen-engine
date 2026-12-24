@@ -408,10 +408,10 @@ function drawWorld(season: IslandSeason): Container {
   drawBridge(props, 368, 174);
   drawTorii(props, 294, 194);
   drawSakura(props, 269, 132, season);
-  drawSakura(props, 486, 151, season);
+  drawSakura(props, 464, 188, season);
   drawShrine(props, 341, 155);
-  drawFarmhouse(props, 435, 222);
-  drawWindmill(props, 514, 133);
+  drawFarmhouse(props, 420, 208);
+  drawWindmill(props, 464, 168);
 
   props.rect(249, 151, 5, 2).fill(palette.leaf);
   props.rect(251, 149, 3, 2).fill(palette.leafLight);
@@ -550,7 +550,7 @@ export function createIslandScene(app: Application): IslandScene {
     motion.rect(birdX, birdY, 2, 1).fill(palette.bird);
     motion.rect(birdX + 3, birdY - 1, 2, 1).fill(palette.bird);
 
-    const cloudX = 180 + ((frame / 2) % 220);
+    const cloudX = 180 + (Math.floor(frame / 2) % 220);
     motion.rect(cloudX, 48, 15, 1).fill({ color: palette.paperLight, alpha: 0.2 });
     motion.rect(cloudX + 4, 46, 8, 1).fill({ color: palette.paperLight, alpha: 0.2 });
   };
