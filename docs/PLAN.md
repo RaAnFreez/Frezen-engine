@@ -35,12 +35,13 @@
 - Day/night, weather and four seasonal palette/crop variants.
 
 ### 4 — Item registry and decoration
-- Generated sprites by key with hand-drawn PNG/Aseprite replacement metadata.
-- Inventory categories, placement ghost, footprint validation, rotate/design variants and selection handles.
+- Decoration catalog with hand-drawn whole-pixel props.
+- Inventory categories, placement preview, footprint validation and selection.
+- Place, move and remove decorations.
 
 ### 5 — Editing and persistence
+- Automatic local save and restore for placed decorations, with versioned data validation.
 - Command-based undo/redo.
-- Chunk-aware edits and debounced local save.
 - JSON export/import and reset.
 
 ### 6 — Polish and performance
