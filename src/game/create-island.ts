@@ -160,80 +160,96 @@ function smoothNoise(x: number, y: number): number {
 }
 
 function createTerrainMaterialMaps(): { normal: Uint8Array; material: Uint8Array } {
-  const tileData = new Array<{
-    surface: TerrainSurface;
-    elevation: number;
-  } | null>(GRID_COLUMNS * GRID_ROWS).fill(null);
-
-  for (let row = 0; row < GRID_ROWS; row += 1) {
-    for (let col = 0; col < GRID_COLUMNS; col += 1) {
-      if (!isIsland(col, row)) continue;
-      tileData[row * GRID_COLUMNS + col] = {
-        surface: terrainSurfaceAt(col, row),
-        elevation: elevationAt(col, row)
-      };
-    }
-  }
-
   const pixelCount = ART_WIDTH * ART_HEIGHT;
   const heights = new Float32Array(pixelCount);
   const material = new Uint8Array(pixelCount * 4);
-  const blockNoiseWidth = Math.ceil(ART_WIDTH / 4);
-  const blockNoise = new Float32Array(blockNoiseWidth * Math.ceil(ART_HEIGHT / 4));
-
-  for (let row = 0; row < Math.ceil(ART_HEIGHT / 4); row += 1) {
-    for (let col = 0; col < blockNoiseWidth; col += 1) {
-      blockNoise[row * blockNoiseWidth + col] = seededNoise(col + 29, row + 73);
-    }
-  }
 
   const surfaceMaterial: Record<TerrainSurface, {
     roughness: number;
     specular: number;
     occlusion: number;
   }> = {
-    ocean: { roughness: 0.24, specular: 0.42, occlusion: 1.0 },
+    ocean: { roughness: 0.18, specular: 0.60, occlusion: 1.0 },
     grass: { roughness: 0.92, specular: 0.045, occlusion: 0.96 },
     sand: { roughness: 0.82, specular: 0.065, occlusion: 0.90 },
-    paddy: { roughness: 0.36, specular: 0.28, occlusion: 0.96 },
-    pond: { roughness: 0.18, specular: 0.58, occlusion: 0.99 },
-    stream: { roughness: 0.16, specular: 0.48, occlusion: 0.98 }
+    paddy: { roughness: 0.30, specular: 0.38, occlusion: 0.96 },
+    pond: { roughness: 0.14, specular: 0.70, occlusion: 0.99 },
+    stream: { roughness: 0.14, specular: 0.62, occlusion: 0.98 },
+    cliff: { roughness: 0.88, specular: 0.05, occlusion: 0.84 }
   };
 
   for (let y = 0; y < ART_HEIGHT; y += 1) {
     for (let x = 0; x < ART_WIDTH; x += 1) {
-      const projectedX = (x + 0.5 - MAP_CENTER_X) / TILE_HALF_WIDTH;
-      let tile: { surface: TerrainSurface; elevation: number } | null = null;
+      const screenX = x + 0.5;
+      const screenY = y + 0.5;
+      const projectedX = (screenX - MAP_CENTER_X) / TILE_HALF_WIDTH;
+      const baseProjectedY = (screenY - MAP_TOP) / TILE_HALF_HEIGHT;
+      const baseCol = (projectedX + baseProjectedY) / 2;
+      const baseRow = (baseProjectedY - projectedX) / 2;
 
-      for (const elevation of [1, 0]) {
-        const projectedY = (y + 0.5 - MAP_TOP + elevation * 8) / TILE_HALF_HEIGHT;
-        const col = Math.round((projectedX + projectedY) / 2);
-        const row = Math.round((projectedY - projectedX) / 2);
-        if (col < 0 || col >= GRID_COLUMNS || row < 0 || row >= GRID_ROWS) continue;
+      const upperProjectedY = (screenY - MAP_TOP + 8) / TILE_HALF_HEIGHT;
+      const upperCol = (projectedX + upperProjectedY) / 2;
+      const upperRow = (upperProjectedY - projectedX) / 2;
 
-        const candidate = tileData[row * GRID_COLUMNS + col];
-        if (!candidate || candidate.elevation !== elevation) continue;
-        const center = tilePoint(col, row, elevation);
-        const distance = Math.abs(x + 0.5 - center.x) / TILE_HALF_WIDTH +
-          Math.abs(y + 0.5 - center.y) / TILE_HALF_HEIGHT;
-        if (distance <= 1.0) {
-          tile = candidate;
-          break;
+      const baseDx = (baseCol - 15.5) / 14.4;
+      const baseDy = (baseRow - 13.5) / 12.4;
+      const baseField = baseDx * baseDx + baseDy * baseDy;
+      const upperDx = (upperCol - 15.5) / 14.4;
+      const upperDy = (upperRow - 13.5) / 12.4;
+      const upperField = upperDx * upperDx + upperDy * upperDy;
+
+      const noise = smoothNoise(screenX / 18, screenY / 12);
+      const islandEdge = 1 + (noise - 0.5) * 0.045;
+      const baseInside = baseField < islandEdge;
+      const upperInside = upperField < islandEdge;
+      const upperTerrace = upperInside &&
+        upperCol >= 10.5 && upperCol <= 23.5 &&
+        upperRow >= 6.5 && upperRow <= 17.5;
+      const terraceFace = baseInside &&
+        baseCol >= 10.5 && baseCol <= 23.5 &&
+        baseRow >= 6.5 && baseRow <= 17.5 && !upperTerrace;
+
+      let surface: TerrainSurface = "ocean";
+      let height = (noise - 0.5) * 0.28;
+
+      if (upperTerrace) {
+        surface = "grass";
+        height = 14 + (noise - 0.5) * 2.4;
+      } else if (terraceFace) {
+        surface = "cliff";
+        height = 10 + (noise - 0.5) * 0.7;
+      } else if (baseInside) {
+        const col = baseCol;
+        const row = baseRow;
+        const paddy = col >= 3.7 && col <= 9.3 && row >= 15.7 && row <= 21.3;
+        const pondDx = (col - 23) / 2.2;
+        const pondDy = (row - 7.5) / 1.05;
+        const pond = pondDx * pondDx + pondDy * pondDy < 1;
+        const streamColumn = 19.5 + Math.sin(row * 0.48) * 1.25;
+        const stream = row >= 5 && row <= 23 && Math.abs(col - streamColumn) < 0.42;
+
+        if (paddy) {
+          surface = "paddy";
+          height = 4 + (noise - 0.5) * 0.6;
+        } else if (pond) {
+          surface = "pond";
+          height = 3 + (noise - 0.5) * 0.38;
+        } else if (stream) {
+          surface = "stream";
+          height = 3 + (noise - 0.5) * 0.42;
+        } else if (baseField > 0.91) {
+          surface = "sand";
+          height = 5 + (noise - 0.5) * 0.9;
+        } else {
+          surface = "grass";
+          height = 7 + (noise - 0.5) * 2.4;
         }
       }
 
-      const surface = tile?.surface ?? "ocean";
-      const materialIndex = (y * ART_WIDTH + x) * 4;
-      const noise = blockNoise[Math.floor(y / 4) * blockNoiseWidth + Math.floor(x / 4)];
-      const baseHeight = surface === "grass" ? 7 :
-        surface === "sand" ? 5 :
-          surface === "paddy" ? 4 :
-            surface === "pond" || surface === "stream" ? 3 : 0;
-      const bump = surface === "grass" ? 1.25 : surface === "ocean" ? 0.32 : 0.55;
-      heights[y * ART_WIDTH + x] = baseHeight +
-        (tile?.elevation ?? 0) * 7 + (noise - 0.5) * bump;
-
+      const index = y * ART_WIDTH + x;
+      const materialIndex = index * 4;
       const properties = surfaceMaterial[surface];
+      heights[index] = height;
       material[materialIndex] = Math.round(properties.roughness * 255);
       material[materialIndex + 1] = Math.round(properties.specular * 255);
       material[materialIndex + 2] = Math.round(properties.occlusion * 255);
@@ -248,8 +264,8 @@ function createTerrainMaterialMaps(): { normal: Uint8Array; material: Uint8Array
       const right = heights[y * ART_WIDTH + Math.min(ART_WIDTH - 1, x + 1)];
       const top = heights[Math.max(0, y - 1) * ART_WIDTH + x];
       const bottom = heights[Math.min(ART_HEIGHT - 1, y + 1) * ART_WIDTH + x];
-      const nx = (left - right) * 0.14;
-      const ny = (top - bottom) * 0.14;
+      const nx = (left - right) * 0.20;
+      const ny = (top - bottom) * 0.20;
       const length = Math.sqrt(nx * nx + ny * ny + 1);
       const index = (y * ART_WIDTH + x) * 4;
       normal[index] = Math.round((nx / length * 0.5 + 0.5) * 255);
