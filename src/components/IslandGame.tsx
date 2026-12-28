@@ -17,6 +17,7 @@ export default function IslandGame() {
 
     let disposed = false;
     let app: Application | null = null;
+    let destroyScene: (() => void) | null = null;
     let resizeObserver: ResizeObserver | null = null;
     let pane: { dispose: () => void } | null = null;
     let unsubscribe: (() => void) | null = null;
@@ -57,6 +58,7 @@ export default function IslandGame() {
         host.appendChild(canvas);
 
         const scene = createIslandScene(candidate);
+        destroyScene = scene.destroy;
         const initial = useIslandStore.getState();
         scene.applyGrade(initial.season, initial.dayPhase);
         scene.setWind(initial.wind);
@@ -156,6 +158,8 @@ export default function IslandGame() {
           app.stage.off("pointerupoutside", pointerUp);
         }
         app.stop();
+        destroyScene?.();
+        destroyScene = null;
         app.destroy(
           { removeView: true },
           { children: true, texture: true, textureSource: true }
