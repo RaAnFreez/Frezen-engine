@@ -63,12 +63,7 @@ const palette = {
   bird: 0x334d50
 };
 
-const bayer4 = [
-  [0, 8, 2, 10],
-  [12, 4, 14, 6],
-  [3, 11, 1, 9],
-  [15, 7, 13, 5]
-];
+
 
 type Point = { x: number; y: number };
 
@@ -429,8 +424,7 @@ function drawTerrain(graphics: Graphics, season: IslandSeason): void {
       if (row < 0 || row >= GRID_ROWS || !isIsland(col, row)) continue;
 
       const surface = terrainSurfaceAt(col, row);
-      if (surface === "grass" && col % 3 === 1 && row % 3 === 1 &&
-          seededNoise(col * 11, row * 7) > 0.22) {
+      if (surface === "grass" && seededNoise(col * 11, row * 7) > 0.68) {
         const elevation = elevationAt(col, row);
         addGrassCluster(
           graphics,
@@ -797,19 +791,6 @@ function drawWorld(season: IslandSeason): Container {
   props.rect(339, 249, 3, 2).fill(palette.leaf);
   world.addChild(props);
 
-  const cloudShadow = new Graphics();
-  for (let y = 48; y < 245; y += 4) {
-    for (let x = 175; x < 510; x += 4) {
-      const sample = bayer4[Math.floor(y / 4) % 4][Math.floor(x / 4) % 4];
-      const inShadow = x > 185 + (y - 48) * 0.18 &&
-        x < 405 + (y - 48) * 0.22 &&
-        y < 220;
-      if (inShadow && sample < 4) {
-        cloudShadow.rect(x, y, 1, 1).fill({ color: palette.grassShadow, alpha: 0.24 });
-      }
-    }
-  }
-  world.addChild(cloudShadow);
 
   return world;
 }
