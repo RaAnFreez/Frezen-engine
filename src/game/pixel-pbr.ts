@@ -1,4 +1,4 @@
-import { BufferImageSource, Filter } from "pixi.js";
+import { BufferImageSource, Filter, defaultFilterVert } from "pixi.js";
 import type { DayPhase } from "./store";
 
 const fragment = `
@@ -164,7 +164,7 @@ export function createPixelPbrLighting(
   materialMap.scaleMode = "nearest";
 
   const filter = Filter.from({
-    gl: { fragment },
+    gl: { vertex: defaultFilterVert, fragment },
     gpu: {
       vertex: { source: wgsl, entryPoint: "mainVertex" },
       fragment: { source: wgsl, entryPoint: "mainFragment" }
