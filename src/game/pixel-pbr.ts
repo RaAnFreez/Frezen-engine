@@ -182,3 +182,86 @@ fn mainFragment(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
   return vec4<f32>(color, albedo.a);
 }
 `;
+
+const phaseLighting: Record<DayPhase, {
+  light: number;
+  ambient: number;
+  specular: number;
+}> = {
+  dawn: { light: 0.88, ambient: 0.45, specular: 0.72 },
+  noon: { light: 0.92, ambient: 0.52, specular: 0.88 },
+  dusk: { light: 0.74, ambient: 0.40, specular: 0.68 },
+  night: { light: 0.22, ambient: 0.30, specular: 0.24 }
+};
+
+export interface PixelPbrLighting {
+  filter: Filter;
+  applyPhase: (phase: DayPhase) => void;
+  destroy: () => void;
+}
+
+export function createPixelPbrLighting(
+  normalPixels: Uint8Array,
+  materialPixels: Uint8Array,
+  width: number,
+  height: number
+): PixelPbrLighting {
+  const normalMap = new BufferImageSource({
+    resource: normalPixels,
+    width,
+    height,
+    format: "rgba8unorm",
+    alphaMode: "no-premultiply-alpha"
+  });
+  const materialMap = new BufferImageSource({
+    resource: materialPixels,
+    width,
+    height,
+    format: "rgba8unorm",
+    alphaMode: "no-premultiply-alpha"
+  });
+  normalMap.scaleMode = "nearest";
+  materialMap.scaleMode = "nearest";
+
+  const filter = Filter.from({
+    gl: { vertex: defaultFilterVert, fragment },
+    gpu: {
+      vertex: { source: wgsl, entryPoint: "mainVertex" },
+      fragment: { source: wgsl, entryPoint: "mainFragment" }
+    },
+    resources: {
+      pixelPbrUniforms: {
+        uLightDirection: {
+          value: [-0.38, -0.46, 0.80, 0.0],
+          type: "vec4<f32>"
+        },
+        uLightIntensity: { value: 0.92, type: "f32" },
+        uAmbientIntensity: { value: 0.52, type: "f32" },
+        uSpecularIntensity: { value: 0.88, type: "f32" },
+        uPadding: { value: 0.0, type: "f32" }
+      },
+      uNormalMap: normalMap,
+      uNormalMapSampler: normalMap.style,
+      uMaterialMap: materialMap,
+      uMaterialMapSampler: materialMap.style
+    },
+    resolution: 1,
+    antialias: false
+  });
+
+  return {
+    filter,
+    applyPhase(phase) {
+      const lighting = phaseLighting[phase];
+      const uniforms = filter.resources.pixelPbrUniforms.uniforms;
+      uniforms.uLightIntensity = lighting.light;
+      uniforms.uAmbientIntensity = lighting.ambient;
+      uniforms.uSpecularIntensity = lighting.specular;
+    },
+    destroy() {
+      filter.destroy(true);
+      normalMap.destroy();
+      materialMap.destroy();
+    }
+  };
+}
