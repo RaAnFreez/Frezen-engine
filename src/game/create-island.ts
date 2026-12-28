@@ -130,7 +130,7 @@ function isStream(col: number, row: number): boolean {
   return Math.abs(col - streamColumn) < 0.72;
 }
 
-type TerrainSurface = "ocean" | "grass" | "sand" | "paddy" | "pond" | "stream";
+type TerrainSurface = "ocean" | "grass" | "sand" | "paddy" | "pond" | "stream" | "cliff";
 
 function terrainSurfaceAt(col: number, row: number): TerrainSurface {
   if (!isIsland(col, row)) return "ocean";
@@ -213,8 +213,14 @@ function createTerrainMaterialMaps(): { normal: Uint8Array; material: Uint8Array
       let height = (noise - 0.5) * 0.28;
 
       if (upperTerrace) {
-        surface = "grass";
-        height = 14 + (noise - 0.5) * 2.4;
+        const pondDx = (upperCol - 23) / 2.2;
+        const pondDy = (upperRow - 7.5) / 1.05;
+        const pond = pondDx * pondDx + pondDy * pondDy < 1;
+        const streamColumn = 19.5 + Math.sin(upperRow * 0.48) * 1.25;
+        const stream = upperRow >= 5 && upperRow <= 23 &&
+          Math.abs(upperCol - streamColumn) < 0.42;
+        surface = pond ? "pond" : stream ? "stream" : "grass";
+        height = 14 + (noise - 0.5) * (surface === "grass" ? 2.4 : 0.42);
       } else if (terraceFace) {
         surface = "cliff";
         height = 10 + (noise - 0.5) * 0.7;
