@@ -9,6 +9,7 @@ import { useIslandStore } from "./store";
 import type { DayPhase, IslandSeason } from "./store";
 import { getDecorationDefinition } from "./decorations";
 import type { DecorationType, PlacedDecoration } from "./decorations";
+import { createPixelPbrLighting } from "./pixel-pbr";
 
 const ART_WIDTH = 640;
 const ART_HEIGHT = 400;
@@ -62,12 +63,7 @@ const palette = {
   bird: 0x334d50
 };
 
-const bayer4 = [
-  [0, 8, 2, 10],
-  [12, 4, 14, 6],
-  [3, 11, 1, 9],
-  [15, 7, 13, 5]
-];
+
 
 type Point = { x: number; y: number };
 
@@ -85,6 +81,7 @@ export interface IslandScene {
   onPointerDown: (event: FederatedPointerEvent) => void;
   onPointerMove: (event: FederatedPointerEvent) => void;
   onPointerUp: () => void;
+  destroy: () => void;
 }
 
 function seededNoise(x: number, y: number): number {
@@ -97,23 +94,6 @@ function tilePoint(col: number, row: number, elevation = 0): Point {
     x: MAP_CENTER_X + (col - row) * TILE_HALF_WIDTH,
     y: MAP_TOP + (col + row) * TILE_HALF_HEIGHT - elevation * 8
   };
-}
-
-function addDiamond(
-  graphics: Graphics,
-  center: Point,
-  color: number,
-  outline: number
-): void {
-  graphics
-    .poly([
-      center.x, center.y - TILE_HALF_HEIGHT,
-      center.x + TILE_HALF_WIDTH, center.y,
-      center.x, center.y + TILE_HALF_HEIGHT,
-      center.x - TILE_HALF_WIDTH, center.y
-    ])
-    .fill(color)
-    .stroke({ color: outline, width: 1 });
 }
 
 function addPixel(graphics: Graphics, x: number, y: number, color: number): void {
@@ -150,129 +130,337 @@ function isStream(col: number, row: number): boolean {
   return Math.abs(col - streamColumn) < 0.72;
 }
 
-function drawCliffFace(graphics: Graphics, center: Point, variant: number): void {
-  const faceColor = variant % 2 === 0 ? palette.earth : palette.earthDark;
-  graphics
-    .poly([
-      center.x - 8, center.y,
-      center.x, center.y + 4,
-      center.x, center.y + 12,
-      center.x - 8, center.y + 8
-    ])
-    .fill(faceColor)
-    .stroke({ color: palette.earthDark, width: 1 });
-  graphics
-    .poly([
-      center.x, center.y + 4,
-      center.x + 8, center.y,
-      center.x + 8, center.y + 8,
-      center.x, center.y + 12
-    ])
-    .fill(variant % 2 === 0 ? palette.earthLight : palette.earth)
-    .stroke({ color: palette.earthDark, width: 1 });
-  graphics.rect(center.x - 2, center.y + 8, 3, 1).fill(palette.earthDark);
+type TerrainSurface = "ocean" | "grass" | "sand" | "paddy" | "pond" | "stream" | "cliff";
+
+function terrainSurfaceAt(col: number, row: number): TerrainSurface {
+  if (!isIsland(col, row)) return "ocean";
+  const shore = !isIsland(col - 1, row) || !isIsland(col + 1, row) ||
+    !isIsland(col, row - 1) || !isIsland(col, row + 1);
+  if (shore) return "sand";
+  if (isPaddy(col, row)) return "paddy";
+  if (isKoiPond(col, row)) return "pond";
+  if (isStream(col, row)) return "stream";
+  return "grass";
 }
 
-function addDitherPatch(graphics: Graphics, center: Point, seed: number): void {
-  for (let y = 0; y < 4; y += 1) {
-    for (let x = 0; x < 4; x += 1) {
-      const threshold = bayer4[(y + seed) % 4][(x + seed * 3) % 4];
-      if (threshold < 5 && (x + y + seed) % 2 === 0) {
-        addPixel(
-          graphics,
-          center.x - 5 + x * 2,
-          center.y - 1 + y,
-          palette.sandLight
-        );
+function smoothNoise(x: number, y: number): number {
+  const left = Math.floor(x);
+  const top = Math.floor(y);
+  const horizontal = x - left;
+  const vertical = y - top;
+  const smoothX = horizontal * horizontal * (3 - 2 * horizontal);
+  const smoothY = vertical * vertical * (3 - 2 * vertical);
+  const topLeft = seededNoise(left, top);
+  const topRight = seededNoise(left + 1, top);
+  const bottomLeft = seededNoise(left, top + 1);
+  const bottomRight = seededNoise(left + 1, top + 1);
+  const topValue = topLeft + (topRight - topLeft) * smoothX;
+  const bottomValue = bottomLeft + (bottomRight - bottomLeft) * smoothX;
+  return topValue + (bottomValue - topValue) * smoothY;
+}
+
+function createTerrainMaterialMaps(): { normal: Uint8Array; material: Uint8Array } {
+  const pixelCount = ART_WIDTH * ART_HEIGHT;
+  const heights = new Float32Array(pixelCount);
+  const material = new Uint8Array(pixelCount * 4);
+
+  const surfaceMaterial: Record<TerrainSurface, {
+    roughness: number;
+    specular: number;
+    occlusion: number;
+  }> = {
+    ocean: { roughness: 0.18, specular: 0.60, occlusion: 1.0 },
+    grass: { roughness: 0.92, specular: 0.045, occlusion: 0.96 },
+    sand: { roughness: 0.82, specular: 0.065, occlusion: 0.90 },
+    paddy: { roughness: 0.30, specular: 0.38, occlusion: 0.96 },
+    pond: { roughness: 0.14, specular: 0.70, occlusion: 0.99 },
+    stream: { roughness: 0.14, specular: 0.62, occlusion: 0.98 },
+    cliff: { roughness: 0.88, specular: 0.05, occlusion: 0.84 }
+  };
+
+  for (let y = 0; y < ART_HEIGHT; y += 1) {
+    for (let x = 0; x < ART_WIDTH; x += 1) {
+      const screenX = x + 0.5;
+      const screenY = y + 0.5;
+      const projectedX = (screenX - MAP_CENTER_X) / TILE_HALF_WIDTH;
+      const baseProjectedY = (screenY - MAP_TOP) / TILE_HALF_HEIGHT;
+      const baseCol = (projectedX + baseProjectedY) / 2;
+      const baseRow = (baseProjectedY - projectedX) / 2;
+
+      const upperProjectedY = (screenY - MAP_TOP + 8) / TILE_HALF_HEIGHT;
+      const upperCol = (projectedX + upperProjectedY) / 2;
+      const upperRow = (upperProjectedY - projectedX) / 2;
+
+      const baseDx = (baseCol - 15.5) / 14.4;
+      const baseDy = (baseRow - 13.5) / 12.4;
+      const baseField = baseDx * baseDx + baseDy * baseDy;
+      const upperDx = (upperCol - 15.5) / 14.4;
+      const upperDy = (upperRow - 13.5) / 12.4;
+      const upperField = upperDx * upperDx + upperDy * upperDy;
+
+      const noise = smoothNoise(screenX / 18, screenY / 12);
+      const islandEdge = 1 + (noise - 0.5) * 0.045;
+      const baseInside = baseField < islandEdge;
+      const upperInside = upperField < islandEdge;
+      const upperTerrace = upperInside &&
+        upperCol >= 10.5 && upperCol <= 23.5 &&
+        upperRow >= 6.5 && upperRow <= 17.5;
+      const terraceFace = baseInside &&
+        baseCol >= 10.5 && baseCol <= 23.5 &&
+        baseRow >= 6.5 && baseRow <= 17.5 && !upperTerrace;
+
+      let surface: TerrainSurface = "ocean";
+      let height = (noise - 0.5) * 0.28;
+
+      if (upperTerrace) {
+        const pondDx = (upperCol - 23) / 2.2;
+        const pondDy = (upperRow - 7.5) / 1.05;
+        const pond = pondDx * pondDx + pondDy * pondDy < 1;
+        const streamColumn = 19.5 + Math.sin(upperRow * 0.48) * 1.25;
+        const stream = upperRow >= 5 && upperRow <= 23 &&
+          Math.abs(upperCol - streamColumn) < 0.42;
+        surface = pond ? "pond" : stream ? "stream" : "grass";
+        height = 14 + (noise - 0.5) * (surface === "grass" ? 2.4 : 0.42);
+      } else if (terraceFace) {
+        surface = "cliff";
+        height = 10 + (noise - 0.5) * 0.7;
+      } else if (baseInside) {
+        const col = baseCol;
+        const row = baseRow;
+        const paddy = col >= 3.7 && col <= 9.3 && row >= 15.7 && row <= 21.3;
+        const pondDx = (col - 23) / 2.2;
+        const pondDy = (row - 7.5) / 1.05;
+        const pond = pondDx * pondDx + pondDy * pondDy < 1;
+        const streamColumn = 19.5 + Math.sin(row * 0.48) * 1.25;
+        const stream = row >= 5 && row <= 23 && Math.abs(col - streamColumn) < 0.42;
+
+        if (paddy) {
+          surface = "paddy";
+          height = 4 + (noise - 0.5) * 0.6;
+        } else if (pond) {
+          surface = "pond";
+          height = 3 + (noise - 0.5) * 0.38;
+        } else if (stream) {
+          surface = "stream";
+          height = 3 + (noise - 0.5) * 0.42;
+        } else if (baseField > 0.91) {
+          surface = "sand";
+          height = 5 + (noise - 0.5) * 0.9;
+        } else {
+          surface = "grass";
+          height = 7 + (noise - 0.5) * 2.4;
+        }
+      }
+
+      const index = y * ART_WIDTH + x;
+      const materialIndex = index * 4;
+      const properties = surfaceMaterial[surface];
+      heights[index] = height;
+      material[materialIndex] = Math.round(properties.roughness * 255);
+      material[materialIndex + 1] = Math.round(properties.specular * 255);
+      material[materialIndex + 2] = Math.round(properties.occlusion * 255);
+      material[materialIndex + 3] = 255;
+    }
+  }
+
+  const normal = new Uint8Array(pixelCount * 4);
+  for (let y = 0; y < ART_HEIGHT; y += 1) {
+    for (let x = 0; x < ART_WIDTH; x += 1) {
+      const left = heights[y * ART_WIDTH + Math.max(0, x - 1)];
+      const right = heights[y * ART_WIDTH + Math.min(ART_WIDTH - 1, x + 1)];
+      const top = heights[Math.max(0, y - 1) * ART_WIDTH + x];
+      const bottom = heights[Math.min(ART_HEIGHT - 1, y + 1) * ART_WIDTH + x];
+      const nx = (left - right) * 0.20;
+      const ny = (top - bottom) * 0.20;
+      const length = Math.sqrt(nx * nx + ny * ny + 1);
+      const index = (y * ART_WIDTH + x) * 4;
+      normal[index] = Math.round((nx / length * 0.5 + 0.5) * 255);
+      normal[index + 1] = Math.round((ny / length * 0.5 + 0.5) * 255);
+      normal[index + 2] = Math.round((1 / length * 0.5 + 0.5) * 255);
+      normal[index + 3] = 255;
+    }
+  }
+
+  return { normal, material };
+}
+
+function islandContour(expansion: number, offsetY = 0): number[] {
+  const points: number[] = [];
+  for (let step = 0; step < 64; step += 1) {
+    const angle = (step / 64) * Math.PI * 2;
+    const irregularity = (seededNoise(step + 101, 47) - 0.5) * 0.58;
+    const col = 15.5 + (14.4 + expansion + irregularity) * Math.cos(angle);
+    const row = 13.5 + (12.4 + expansion + irregularity * 0.8) * Math.sin(angle);
+    const point = tilePoint(col, row);
+    points.push(Math.round(point.x), Math.round(point.y + offsetY));
+  }
+  return points;
+}
+
+function gridQuad(
+  minCol: number,
+  minRow: number,
+  maxCol: number,
+  maxRow: number,
+  elevation = 0
+): number[] {
+  const points = [
+    tilePoint(minCol, minRow, elevation),
+    tilePoint(maxCol, minRow, elevation),
+    tilePoint(maxCol, maxRow, elevation),
+    tilePoint(minCol, maxRow, elevation)
+  ];
+  return points.flatMap((point) => [Math.round(point.x), Math.round(point.y)]);
+}
+
+function isometricEllipse(
+  centerCol: number,
+  centerRow: number,
+  radiusCol: number,
+  radiusRow: number,
+  elevation = 0
+): number[] {
+  const points: number[] = [];
+  for (let step = 0; step < 32; step += 1) {
+    const angle = (step / 32) * Math.PI * 2;
+    const point = tilePoint(
+      centerCol + Math.cos(angle) * radiusCol,
+      centerRow + Math.sin(angle) * radiusRow,
+      elevation
+    );
+    points.push(Math.round(point.x), Math.round(point.y));
+  }
+  return points;
+}
+
+function drawIslandBase(graphics: Graphics, season: IslandSeason): void {
+  const topContour = islandContour(0.25);
+  graphics.poly(islandContour(0.90, 8)).fill(palette.earthDark);
+  graphics.poly(islandContour(0.68, 4)).fill(palette.earth);
+  graphics.poly(topContour).fill(palette.sand);
+
+  const grassColor = season === "winter" ? palette.grassDark :
+    season === "summer" ? palette.grassLight : palette.grass;
+  graphics.poly(islandContour(-0.42)).fill(grassColor);
+
+  for (let index = 0; index < 64; index += 3) {
+    if (seededNoise(index + 60, index + 91) < 0.62) continue;
+    addPixel(graphics, topContour[index * 2], topContour[index * 2 + 1], palette.sandLight);
+  }
+}
+
+function drawUpperTerrace(graphics: Graphics, season: IslandSeason): void {
+  graphics.poly(gridQuad(10.5, 6.5, 23.5, 17.5)).fill(palette.earthDark);
+  const color = season === "winter" ? palette.snow :
+    season === "summer" ? palette.grassLight :
+      season === "autumn" ? palette.grass : palette.grassLight;
+  graphics.poly(gridQuad(10.5, 6.5, 23.5, 17.5, 1)).fill(color);
+}
+
+function drawPaddyPatch(graphics: Graphics, season: IslandSeason): void {
+  const water = season === "winter" ? palette.ice : palette.oceanLight;
+  graphics.poly(gridQuad(3.5, 15.5, 9.5, 21.5)).fill(palette.grassShadow);
+  graphics.poly(gridQuad(3.7, 15.7, 9.3, 21.3)).fill(water);
+  for (let row = 17; row <= 20; row += 2) {
+    const start = tilePoint(4.1, row + 0.5);
+    const middle = tilePoint(6.4, row + 0.5);
+    const end = tilePoint(8.8, row + 0.5);
+    graphics.rect(Math.round(start.x), Math.round(start.y), 4, 1).fill(palette.grassLight);
+    graphics.rect(Math.round(middle.x), Math.round(middle.y), 4, 1).fill(palette.oceanMid);
+    graphics.rect(Math.round(end.x), Math.round(end.y), 3, 1).fill(palette.grassLight);
+  }
+}
+
+function drawKoiPond(graphics: Graphics): void {
+  const centerRow = 7.5;
+  const elevation = 1;
+  graphics.poly(isometricEllipse(23, centerRow, 2.55, 1.35, elevation)).fill(palette.oceanDeep);
+  graphics.poly(isometricEllipse(23, centerRow, 2.20, 1.05, elevation)).fill(palette.oceanMid);
+  const highlight = tilePoint(22.2, 7.1, elevation);
+  graphics.rect(Math.round(highlight.x), Math.round(highlight.y), 4, 1).fill(palette.foam);
+  graphics.rect(Math.round(highlight.x + 5), Math.round(highlight.y + 2), 2, 1)
+    .fill(palette.oceanLight);
+}
+
+function drawStream(graphics: Graphics): void {
+  for (let row = 5; row <= 23; row += 1) {
+    const col = 19.5 + Math.sin(row * 0.48) * 1.25;
+    const point = tilePoint(col, row, elevationAt(Math.round(col), row));
+    const x = Math.round(point.x);
+    const y = Math.round(point.y);
+    graphics.rect(x - 2, y - 1, 5, 2).fill(palette.oceanLight);
+    graphics.rect(x - 1, y, 3, 1).fill(palette.oceanMid);
+    if (row % 3 === 0) {
+      graphics.rect(x + 1, y - 1, 2, 1).fill(palette.foam);
+    }
+  }
+}
+
+function drawOceanSurface(graphics: Graphics): void {
+  for (let y = 42; y < ART_HEIGHT; y += 12) {
+    for (let x = 8; x < ART_WIDTH; x += 16) {
+      const variation = seededNoise(Math.floor(x / 16), Math.floor(y / 12));
+      if (variation < 0.63) continue;
+      const startX = x + Math.floor(variation * 7);
+      graphics.rect(startX, y, 3, 1).fill({
+        color: variation > 0.86 ? palette.oceanLight : palette.oceanMid,
+        alpha: 0.72
+      });
+      if (variation > 0.82) {
+        graphics.rect(startX + 2, y - 1, 1, 1).fill(palette.foam);
       }
     }
   }
 }
 
+function addGrassCluster(
+  graphics: Graphics,
+  center: Point,
+  seed: number,
+  season: IslandSeason
+): void {
+  const offsetX = Math.round(seededNoise(seed, seed + 17) * 6) - 3;
+  const offsetY = Math.round(seededNoise(seed + 5, seed + 29) * 3) - 1;
+  const x = Math.round(center.x + offsetX);
+  const y = Math.round(center.y + offsetY);
+  const highlight = season === "autumn" ? palette.autumnLeaf :
+    season === "winter" ? palette.snow :
+      season === "summer" ? palette.grassSun : palette.grassLight;
+
+  graphics.rect(x - 2, y, 4, 1).fill(palette.grassLight);
+  graphics.rect(x - 1, y - 1, 2, 1).fill(highlight);
+  graphics.rect(x + 1, y + 1, 2, 1).fill(palette.grassDark);
+  graphics.rect(x + 2, y - 2, 1, 1).fill(highlight);
+}
+
 function drawTerrain(graphics: Graphics, season: IslandSeason): void {
+  drawIslandBase(graphics, season);
+  drawUpperTerrace(graphics, season);
+  drawPaddyPatch(graphics, season);
+  drawKoiPond(graphics);
+  drawStream(graphics);
+
   for (let diagonal = 0; diagonal < GRID_COLUMNS + GRID_ROWS - 1; diagonal += 1) {
     for (let col = 0; col < GRID_COLUMNS; col += 1) {
       const row = diagonal - col;
-      if (row < 0 || row >= GRID_ROWS) continue;
+      if (row < 0 || row >= GRID_ROWS || !isIsland(col, row)) continue;
 
-      const waterCenter = tilePoint(col, row);
-      const waterTone = seededNoise(col + 12, row + 9) > 0.52
-        ? palette.oceanMid
-        : palette.oceanDeep;
-      addDiamond(graphics, waterCenter, waterTone, palette.oceanDeep);
-
-      if (!isIsland(col, row)) continue;
-
-      const elevation = elevationAt(col, row);
-      const top = tilePoint(col, row, elevation);
-      const shore = [
-        !isIsland(col - 1, row),
-        !isIsland(col + 1, row),
-        !isIsland(col, row - 1),
-        !isIsland(col, row + 1)
-      ].some(Boolean);
-
-      if (
-        elevation > elevationAt(col, row + 1) ||
-        elevation > elevationAt(col + 1, row)
-      ) {
-        drawCliffFace(graphics, top, col + row);
+      const surface = terrainSurfaceAt(col, row);
+      if (surface === "grass" && seededNoise(col * 11, row * 7) > 0.68) {
+        const elevation = elevationAt(col, row);
+        addGrassCluster(
+          graphics,
+          tilePoint(col, row, elevation),
+          col * 97 + row * 31,
+          season
+        );
       }
 
-      let color = palette.grass;
-      let outline = palette.grassShadow;
-
-      if (shore) {
-        color = palette.sand;
-        outline = palette.sandShadow;
-      } else if (isPaddy(col, row)) {
-        color = season === "winter" ? palette.ice : palette.oceanLight;
-        outline = season === "winter" ? palette.stone : palette.grassShadow;
-      } else if (isKoiPond(col, row) || isStream(col, row)) {
-        color = isKoiPond(col, row) ? palette.oceanMid : palette.oceanLight;
-        outline = palette.oceanDeep;
-      } else {
-        const variation = seededNoise(col * 2, row * 3);
-        if (season === "winter") {
-          color = elevation > 0 || variation > 0.72 ? palette.snow : palette.grassDark;
-          outline = palette.stone;
-        } else if (season === "autumn") {
-          color = variation > 0.58
-            ? palette.autumnLeaf
-            : variation < 0.2
-              ? palette.autumnShadow
-              : palette.grass;
-        } else if (season === "summer") {
-          color = variation > 0.72 ? palette.grassSun : palette.grassLight;
-        } else {
-          color = variation > 0.72
-            ? palette.grassLight
-            : variation < 0.2
-              ? palette.grassDark
-              : palette.grass;
-        }
-      }
-
-      addDiamond(graphics, top, color, outline);
-
-      if (shore && (col + row) % 2 === 0) {
-        addPixel(graphics, top.x - 3, top.y - 1, palette.foam);
-        addPixel(graphics, top.x - 2, top.y - 1, palette.foam);
-        addPixel(graphics, top.x + 3, top.y + 1, palette.oceanLight);
-      }
-
-      if (shore && seededNoise(col + 60, row + 60) > 0.55) {
-        addDitherPatch(graphics, top, col + row);
-      }
-
-      if (isPaddy(col, row)) {
-        addPixel(graphics, top.x - 3, top.y - 1, palette.grassLight);
-        addPixel(graphics, top.x + 2, top.y + 1, palette.grassLight);
-      }
-
-      if (isKoiPond(col, row) && (col + row) % 3 === 0) {
-        addPixel(graphics, top.x - 2, top.y - 1, palette.foam);
-        addPixel(graphics, top.x + 2, top.y, palette.oceanLight);
+      if (surface === "sand" && (col + row) % 3 === 0 &&
+          seededNoise(col + 60, row + 60) > 0.55) {
+        const center = tilePoint(col, row, elevationAt(col, row));
+        addPixel(graphics, center.x - 2, center.y, palette.sandLight);
+        addPixel(graphics, center.x + 2, center.y + 1, palette.oceanLight);
       }
     }
   }
@@ -596,8 +784,9 @@ export function drawDecorationPreview(
 function drawWorld(season: IslandSeason): Container {
   const world = new Container();
   const ground = new Graphics();
-  ground.rect(0, 0, ART_WIDTH, ART_HEIGHT).fill(0x77aaa0);
-  ground.rect(0, 0, ART_WIDTH, 32).fill(0x82b6a8);
+  ground.rect(0, 0, ART_WIDTH, ART_HEIGHT).fill(palette.oceanDeep);
+  ground.rect(0, 0, ART_WIDTH, 32).fill(palette.oceanMid);
+  drawOceanSurface(ground);
   world.addChild(ground);
 
   const terrain = new Graphics();
@@ -624,19 +813,6 @@ function drawWorld(season: IslandSeason): Container {
   props.rect(339, 249, 3, 2).fill(palette.leaf);
   world.addChild(props);
 
-  const cloudShadow = new Graphics();
-  for (let y = 48; y < 245; y += 4) {
-    for (let x = 175; x < 510; x += 4) {
-      const sample = bayer4[Math.floor(y / 4) % 4][Math.floor(x / 4) % 4];
-      const inShadow = x > 185 + (y - 48) * 0.18 &&
-        x < 405 + (y - 48) * 0.22 &&
-        y < 220;
-      if (inShadow && sample < 4) {
-        cloudShadow.rect(x, y, 1, 1).fill({ color: palette.grassShadow, alpha: 0.24 });
-      }
-    }
-  }
-  world.addChild(cloudShadow);
 
   return world;
 }
@@ -652,6 +828,7 @@ function gradeFor(season: IslandSeason, phase: DayPhase): number {
 }
 
 export function createIslandScene(app: Application): IslandScene {
+  const materialMaps = createTerrainMaterialMaps();
   const texture = RenderTexture.create({
     width: ART_WIDTH,
     height: ART_HEIGHT,
@@ -670,6 +847,13 @@ export function createIslandScene(app: Application): IslandScene {
   const sprite = new Sprite(texture);
   sprite.texture.source.scaleMode = "nearest";
   sprite.eventMode = "none";
+  const pixelPbr = createPixelPbrLighting(
+    materialMaps.normal,
+    materialMaps.material,
+    ART_WIDTH,
+    ART_HEIGHT
+  );
+  sprite.filters = [pixelPbr.filter];
   app.stage.addChild(sprite);
 
   const decorationLayer = new Graphics();
@@ -858,7 +1042,12 @@ export function createIslandScene(app: Application): IslandScene {
         currentSeason = season;
         renderWorld(currentSeason);
       }
+      pixelPbr.applyPhase(phase);
       sprite.tint = gradeFor(season, phase);
+    },
+    destroy() {
+      sprite.filters = null;
+      pixelPbr.destroy();
     },
     setWind(value) {
       wind = Math.max(0, Math.min(3, Math.round(value)));

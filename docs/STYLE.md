@@ -10,6 +10,7 @@ This file is the source of truth for the island's pixel language.
 - Render world art into a low-resolution texture; one texture texel equals one art pixel.
 - Display the texture only at integer zoom levels (2×–5×).
 - All world positions, camera offsets, and animation offsets are rounded to whole art pixels.
+- The diamond grid defines placement and depth only; terrain surfaces must read as continuous shapes without per-tile outlines.
 
 ## Palette
 
@@ -32,6 +33,14 @@ Shadows lean blue or purple. Highlights lean warm yellow. Never use pure black f
 - Remove orphan pixels and broken diagonal edges.
 - No pillow shading.
 - Dithering is reserved for readable water depth, soft shadows and sky transitions. Use a structured 4×4 Bayer pattern, never random speckles.
+
+## Stylized 2D material lighting
+
+- Keep albedo, normal, roughness/specular and ambient-occlusion data aligned to the low-resolution art texture.
+- Evaluate lighting at one texel per art pixel and use nearest-neighbor sampling for every material map.
+- Grass and dry soil stay rough with restrained specular response; water and wet paddies use lower roughness and brighter, small pixel highlights.
+- Use a stable top-left directional light with phase-based energy and ambient contribution.
+- Material lighting must strengthen pixel clusters, not smooth their edges or turn the scene into filtered 3D.
 
 ## Objects
 
